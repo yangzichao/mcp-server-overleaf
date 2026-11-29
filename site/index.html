@@ -8,6 +8,8 @@
 <link rel="canonical" href="https://yangzichao.github.io/mcp-server-overleaf/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="text/plain" title="llms.txt" href="llms.txt">
+<link rel="alternate" type="text/plain" title="llms-full.txt" href="llms-full.txt">
+<link rel="alternate" type="text/markdown" title="README" href="README.md">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
@@ -36,6 +38,18 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "MCP server",
   "operatingSystem": "macOS, Linux",
+  "softwareVersion": "{{version}}",
+  "dateModified": "{{lastUpdated}}",
+  "softwareRequirements": "Node.js 22.14 or later and git",
+  "releaseNotes": "https://github.com/yangzichao/mcp-server-overleaf/blob/main/CHANGELOG.md",
+  "featureList": [
+    "Reads the outline across \\input files, searches every file, and edits by section or by exact text",
+    "Sends an edit to Overleaf's review panel as a tracked change, and reads, answers and resolves review comments",
+    "Keeps Git edits in a local clone until an explicit push, and refuses a push that would overwrite a co-author's change to the same lines",
+    "Finds undefined and unused labels and citations without compiling, and checks bibliography entries against doi.org, Crossref and arXiv",
+    "Compiles locally with latexmk or on Overleaf's servers and reports every error and warning",
+    "Works on a free Overleaf plan with a session cookie, without Git integration"
+  ],
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
