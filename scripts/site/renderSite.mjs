@@ -1,35 +1,56 @@
-// Builds the GitHub Pages site into _site/: the files in site/, the two images it shows
-// from docs/assets/, the README as llms-full.txt, and live npm and Glama numbers.
+// Builds the GitHub Pages site into _site/: the files in site/, the images it shows from
+// docs/assets/, the README and user-facing guides as Markdown with absolute links, all of them
+// joined as llms-full.txt, a sitemap with last-modified dates, and live npm and Glama numbers.
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fetchGlamaRating, fetchNpmWeeklyDownloads } from "./fetchProjectStats.mjs";
+import { fillTemplatePlaceholders } from "./fillTemplatePlaceholders.mjs";
+import { publishMarkdownDocuments } from "./publishMarkdownDocuments.mjs";
+import { readGitLastModifiedDate } from "./readGitLastModifiedDate.mjs";
+import { renderLlmsFullText } from "./renderLlmsFullText.mjs";
+import { renderSitemap } from "./renderSitemap.mjs";
+import { publishedImageNames } from "./siteAddresses.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 const siteSourceFolder = join(repositoryRoot, "site");
 const siteOutputFolder = join(repositoryRoot, "_site");
-const imagesShownOnSite = ["demo.gif", "demo.png", "social-preview.png"];
+const templatedSiteFiles = ["index.html", "llms.txt"];
 
-async function renderHomePage() {
-  const [npmWeeklyDownloads, glamaRating] = await Promise.all([
+async function readPlaceholderValues() {
+  const [npmWeeklyDownloads, glamaRating, packageJsonText, lastCommitDate] = await Promise.all([
     fetchNpmWeeklyDownloads(),
     fetchGlamaRating(),
+    readFile(join(repositoryRoot, "package.json"), "utf8"),
+    readGitLastModifiedDate(repositoryRoot, ["."]),
   ]);
-  const homePageTemplate = await readFile(join(siteSourceFolder, "index.html"), "utf8");
-  const homePage = homePageTemplate
-    .replaceAll("{{npmWeeklyDownloads}}", npmWeeklyDownloads)
-    .replaceAll("{{glamaRating}}", glamaRating);
-  if (/\{\{\w+\}\}/.test(homePage)) {
-    throw new Error("site/index.html still has an unfilled {{placeholder}}");
+  return {
+    npmWeeklyDownloads,
+    glamaRating,
+    version: JSON.parse(packageJsonText).version,
+    lastUpdated: lastCommitDate ?? new Date().toISOString().slice(0, 10),
+  };
+}
+
+async function renderTemplatedSiteFiles(placeholderValues) {
+  for (const templateName of templatedSiteFiles) {
+    const templateText = await readFile(join(siteSourceFolder, templateName), "utf8");
+    const filledText = fillTemplatePlaceholders(templateText, placeholderValues, `site/${templateName}`);
+    await writeFile(join(siteOutputFolder, templateName), filledText);
   }
-  await writeFile(join(siteOutputFolder, "index.html"), homePage);
 }
 
 await rm(siteOutputFolder, { recursive: true, force: true });
 await cp(siteSourceFolder, siteOutputFolder, { recursive: true });
 await mkdir(join(siteOutputFolder, "assets"), { recursive: true });
-for (const imageName of imagesShownOnSite) {
+for (const imageName of publishedImageNames) {
   await cp(join(repositoryRoot, "docs/assets", imageName), join(siteOutputFolder, "assets", imageName));
 }
-await cp(join(repositoryRoot, "README.md"), join(siteOutputFolder, "llms-full.txt"));
-await renderHomePage();
+const placeholderValues = await readPlaceholderValues();
+await renderTemplatedSiteFiles(placeholderValues);
+const publishedDocuments = await publishMarkdownDocuments(repositoryRoot, siteOutputFolder);
+await writeFile(
+  join(siteOutputFolder, "llms-full.txt"),
+  renderLlmsFullText(publishedDocuments, placeholderValues.version),
+);
+await writeFile(join(siteOutputFolder, "sitemap.xml"), await renderSitemap(repositoryRoot));

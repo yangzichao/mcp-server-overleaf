@@ -2,19 +2,55 @@
 
 > Open-source (MIT) Model Context Protocol server that connects Claude Code, Claude Desktop, Codex, ChatGPT, Cursor, VS Code and any other MCP client to Overleaf. The AI reads, searches, edits, compiles and reviews real LaTeX projects. Git edits stay in a local clone until an explicit push, and a push that would overwrite a co-author's change to the same lines is refused, with both versions shown.
 
-Install for Claude Code, Codex, Cursor and other local clients: `npx --yes mcp-server-overleaf setup`. Claude Desktop installs a one-click `.mcpb` bundle. The server is listed in the official MCP registry as `io.github.yangzichao/mcp-server-overleaf`, on Glama (rated A), and in punkpeye/awesome-mcp-servers. Requires Node 22.14+ and git; tested on macOS and Linux. Independent community project, not affiliated with Overleaf.
+Version {{version}}, published on npm as `mcp-server-overleaf` and in the official MCP registry as `io.github.yangzichao/mcp-server-overleaf`. Also listed on Glama (rated {{glamaRating}}) and in punkpeye/awesome-mcp-servers. Requires Node 22.14+ and git; tested on macOS and Linux. Independent community project, not affiliated with Overleaf.
 
 Credentials decide which of the 15 tools appear: an Overleaf Git token gives 11 (the local-clone workflow with `push_changes`), a session cookie alone gives 13 and works on a free plan without Git integration (tracked-change suggestions, review comments, compiling on Overleaf, project management), and both give all 15.
 
+## Install by client
+
+- Claude Code, Codex, Claude Desktop and Cursor on this computer: `npx --yes mcp-server-overleaf@{{version}} setup`. It asks for the project address and a Git token, checks the token against Overleaf before writing anything, and registers the server with the clients it finds.
+- Claude Desktop without a terminal: download https://github.com/yangzichao/mcp-server-overleaf/releases/latest/download/mcp-server-overleaf.mcpb and double-click it.
+- Claude Code plugin: `claude plugin marketplace add yangzichao/mcp-server-overleaf`, then `claude plugin install overleaf@mcp-server-overleaf`.
+- Codex plugin: `codex plugin marketplace add yangzichao/mcp-server-overleaf`, then `codex plugin add overleaf@mcp-server-overleaf`.
+- Gemini CLI extension: `gemini extensions install https://github.com/yangzichao/mcp-server-overleaf`.
+- Before a plugin or extension, store the token once with `npx --yes mcp-server-overleaf@{{version}} setup --clients none`.
+- VS Code, Kiro, Docker, ChatGPT and any other MCP client: see the guides below. Once `setup --clients none` has stored the token, any client can launch `npx --yes mcp-server-overleaf@{{version}} --stdio`.
+
+## For an AI agent setting this up
+
+- `setup` is interactive and reads the token without echoing it, so ask the user to run it in their own terminal. Do not ask for the token in chat: a token pasted into a conversation stays in the transcript and has to be rotated.
+- The Git token is generated at https://www.overleaf.com/user/settings under Git integration and starts with `olp_`. A project id is the 24 hexadecimal characters at the end of `https://www.overleaf.com/project/<id>`; anything else is not a project id.
+- Overleaf gates Git integration on the project owner's subscription, not the user's own plan. Do not tell a user their plan disqualifies them. Without Git integration, a session cookie alone still gives 13 tools.
+- After restarting the client, call `read_project` with `view: "files"`. A file listing proves the configuration, token, clone and client connection all work.
+
+## Tools
+
+- `list_projects` (read): configured projects, and with a cookie the account's projects and tags
+- `read_project` (read): overview, files, outline across `\input` and `\include`, sync status, unpushed changes, members, word count
+- `read_file` (read): text, line ranges, one section by title, an earlier revision, included files inlined, or a figure
+- `search_project` (read): plain-text or regular-expression search across the project
+- `read_history` (read): commits, a diff between revisions, blame
+- `check_references` (read): undefined, duplicate and unused labels and citations, missing included files, without compiling
+- `look_up_citations` (read): verify bibliography entries at doi.org, Crossref and arXiv; find BibTeX for a DOI, arXiv id or title
+- `compile_project` (read): compile locally with latexmk or on Overleaf, with every error and warning, BibTeX and biber included
+- `read_review` (read): tracked changes on a document, or review comments
+- `edit_file` (write): replace exact text, replace a section, append, or write a whole file
+- `manage_files` (write): delete, move, upload a file or folder, restore a revision, discard local changes, create a folder
+- `push_changes` (write): commit and publish, refusing to overwrite a co-author's change to the same lines
+- `manage_tracked_changes` (write): suggest an edit as a tracked change, accept or reject suggestions
+- `manage_comments` (write): add, reply to, resolve, reopen or delete comment threads
+- `manage_project` (write): create, copy, rename, archive, trash, tag, download as ZIP, and for the owner invite and set access
+
 ## Docs
 
-- [README](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/README.md): install routes per client, the 15 tools, prompts, skills, configuration and FAQ
-- [Connect local MCP clients](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/connect-local-mcp-clients.md): Codex, Claude Code, Claude Desktop, Cursor, VS Code, stdio, troubleshooting
-- [Connect ChatGPT](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/connect-chatgpt-with-secure-mcp-tunnel.md): ChatGPT web and desktop through an outbound-only Secure MCP Tunnel
-- [Claude Desktop bundle](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/install-claude-desktop-bundle.md): the one-click `.mcpb` extension
-- [Claude Code and Codex plugins](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/install-plugins.md): plugin marketplace install, update and removal
-- [Tracked changes and the session cookie](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/tracked-changes.md): suggestions, comments and Overleaf's web app
-- [Project workflows](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/project-workflows.md): per-project credentials, sparse checkout, revision reads, guarded edits
+- [README](https://yangzichao.github.io/mcp-server-overleaf/README.md): install routes per client, the 15 tools, prompts, skills, configuration and FAQ
+- [Connect local MCP clients](https://yangzichao.github.io/mcp-server-overleaf/docs/connect-local-mcp-clients.md): Codex, Claude Code, Claude Desktop, Cursor, VS Code, stdio, troubleshooting
+- [Claude Code, Codex, Gemini CLI and Kiro](https://yangzichao.github.io/mcp-server-overleaf/docs/install-plugins.md): plugin and extension install, update and removal
+- [Claude Desktop bundle](https://yangzichao.github.io/mcp-server-overleaf/docs/install-claude-desktop-bundle.md): the one-click `.mcpb` extension
+- [Docker](https://yangzichao.github.io/mcp-server-overleaf/docs/install-docker.md): build and run the local stdio server in a container
+- [Connect ChatGPT](https://yangzichao.github.io/mcp-server-overleaf/docs/connect-chatgpt-with-secure-mcp-tunnel.md): ChatGPT web and desktop through an outbound-only Secure MCP Tunnel
+- [Tracked changes and the session cookie](https://yangzichao.github.io/mcp-server-overleaf/docs/tracked-changes.md): suggestions, comments and Overleaf's web app
+- [Project workflows](https://yangzichao.github.io/mcp-server-overleaf/docs/project-workflows.md): per-project credentials, sparse checkout, revision reads, guarded edits
 
 ## Links
 
@@ -22,9 +58,11 @@ Credentials decide which of the 15 tools appear: an Overleaf Git token gives 11 
 - [npm package](https://www.npmjs.com/package/mcp-server-overleaf)
 - [Glama listing](https://glama.ai/mcp/servers/yangzichao/mcp-server-overleaf)
 - [Claude Desktop bundle download](https://github.com/yangzichao/mcp-server-overleaf/releases/latest/download/mcp-server-overleaf.mcpb)
+- [Changelog](https://github.com/yangzichao/mcp-server-overleaf/blob/main/CHANGELOG.md)
 
 ## Optional
 
-- [Full README as plain text](https://yangzichao.github.io/mcp-server-overleaf/llms-full.txt)
-- [Related projects](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/related-projects.md): how this compares with other Overleaf MCP servers
-- [Privacy policy](https://raw.githubusercontent.com/yangzichao/mcp-server-overleaf/main/docs/privacy-policy.md)
+- [Full documentation in one file](https://yangzichao.github.io/mcp-server-overleaf/llms-full.txt): the README and every guide above
+- [Related projects](https://yangzichao.github.io/mcp-server-overleaf/docs/related-projects.md): how this compares with other Overleaf MCP servers, tool by tool
+- [Privacy policy](https://yangzichao.github.io/mcp-server-overleaf/docs/privacy-policy.md)
+- [Terms of use](https://yangzichao.github.io/mcp-server-overleaf/docs/terms-of-use.md)
