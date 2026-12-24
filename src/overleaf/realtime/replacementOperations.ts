@@ -1,4 +1,5 @@
 import type { DocumentOperation } from "./overleafRealtimeSession.js";
+import { buildTextChangeOperations } from "./textChanges/textChangeOperations.js";
 
 export type ReplacementOperations =
   | { readonly status: "not-found" }
@@ -21,6 +22,22 @@ function findOccurrenceOffsets(text: string, findText: string): number[] {
   return offsets;
 }
 
+/**
+ * Turns the snippet at `offset` into `replaceWith` by sending only the characters that differ.
+ * Deleting the whole snippet would also take away the comments and the co-authors' suggestions
+ * in the parts that stay the same.
+ */
+export function buildSnippetChangeOperations(
+  offset: number,
+  findText: string,
+  replaceWith: string,
+): DocumentOperation[] {
+  return buildTextChangeOperations(findText, replaceWith).map((operation) => ({
+    ...operation,
+    p: operation.p + offset,
+  }));
+}
+
 export function buildReplacementOperations(
   text: string,
   findText: string,
@@ -34,10 +51,8 @@ export function buildReplacementOperations(
 
   // Overleaf applies the operations of one update in order, each against the text the previous
   // one left. Working from the last match back means every offset is still where it was found.
-  const operations: DocumentOperation[] = [];
-  for (const offset of [...offsets].reverse()) {
-    operations.push({ p: offset, d: findText });
-    if (replaceWith !== "") operations.push({ p: offset, i: replaceWith });
-  }
+  const operations = offsets
+    .reverse()
+    .flatMap((offset) => buildSnippetChangeOperations(offset, findText, replaceWith));
   return { status: "replaced", occurrenceCount: offsets.length, operations };
 }

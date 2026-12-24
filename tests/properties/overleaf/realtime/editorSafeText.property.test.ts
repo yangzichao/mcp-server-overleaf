@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { requireEditorSafeText } from "../../../../src/overleaf/realtime/editorSafeText.js";
+import { toEditorSafeText } from "../../../../src/overleaf/realtime/editorSafeText.js";
 
 function holdsUnsupportedCodeUnit(text: string): boolean {
   for (let index = 0; index < text.length; index += 1) {
@@ -21,14 +21,14 @@ const editorText = fc.oneof(
     .map((pieces) => pieces.join("")),
 );
 
-describe("requireEditorSafeText properties", () => {
+describe("toEditorSafeText properties", () => {
   it("refuses exactly the texts holding a NUL or any surrogate code unit, naming the argument", () => {
     fc.assert(
       fc.property(editorText, (text) => {
         if (holdsUnsupportedCodeUnit(text)) {
-          expect(() => requireEditorSafeText(text, "replaceWith")).toThrow(/^replaceWith contains /);
+          expect(() => toEditorSafeText(text, "replaceWith")).toThrow(/^replaceWith contains /);
         } else {
-          expect(() => requireEditorSafeText(text, "replaceWith")).not.toThrow();
+          expect(() => toEditorSafeText(text, "replaceWith")).not.toThrow();
         }
       }),
     );
@@ -42,7 +42,7 @@ describe("requireEditorSafeText properties", () => {
         (prefix, character) => {
           fc.pre(!prefix.includes("\0"));
           const codePoint = (character.codePointAt(0) ?? 0).toString(16).toUpperCase();
-          expect(() => requireEditorSafeText(prefix + character, "findText")).toThrow(`(U+${codePoint})`);
+          expect(() => toEditorSafeText(prefix + character, "findText")).toThrow(`(U+${codePoint})`);
         },
       ),
     );

@@ -17,7 +17,7 @@ describe("accepting and rejecting tracked changes", () => {
       action: "suggest",
       path: "main.tex",
       findText: "Hello world.",
-      replaceWith: "Hello, brave new world.",
+      replaceWith: "Good morning everyone!",
     });
     return client;
   }
@@ -39,7 +39,7 @@ describe("accepting and rejecting tracked changes", () => {
     });
     expect(answer).toContain("Accepted 2 suggestions in main.tex");
     expect(harness.editor.trackedChanges(harness.mainDocumentId)).toHaveLength(0);
-    expect(harness.editor.documentText(harness.mainDocumentId)).toContain("Hello, brave new world.");
+    expect(harness.editor.documentText(harness.mainDocumentId)).toContain("Good morning everyone!");
   });
 
   it("accepts only the suggestions named by id", async () => {
@@ -80,7 +80,7 @@ describe("accepting and rejecting tracked changes", () => {
       path: "main.tex",
       changeIds: [insertionId],
     });
-    expect(harness.editor.documentText(harness.mainDocumentId)).not.toContain("brave new world");
+    expect(harness.editor.documentText(harness.mainDocumentId)).not.toContain("Good morning");
     const remaining = harness.editor.trackedChanges(harness.mainDocumentId);
     expect(remaining.map((change) => change.op.d)).toEqual(["Hello world."]);
   });

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { withEditorLineEnds } from "../../../overleaf/realtime/editorSafeText.js";
 import { deleteCommentThread, postCommentMessage } from "../../../overleaf/web/commentThreads.js";
 import { type ToolContext, type ToolTextResult, textResult } from "../../toolContext.js";
 import { requireOverleafWebClient } from "../../web/requireOverleafWebClient.js";
@@ -28,7 +29,8 @@ export function addCommentAction(context: ToolContext, comment: NewComment): Pro
     const webClient = requireOverleafWebClient(context);
     const document = requireDocument(session, comment.path);
     const joined = await session.joinDocument(document.documentId);
-    const position = findTextOffset(joined.lines, comment.quoteText, "No comment was added.");
+    const quoteText = withEditorLineEnds(comment.quoteText);
+    const position = findTextOffset(joined.lines, quoteText, "No comment was added.");
     const threadId = newThreadId();
 
     // The web editor posts the message first and anchors it second, so a thread is never
@@ -37,7 +39,7 @@ export function addCommentAction(context: ToolContext, comment: NewComment): Pro
     await postCommentMessage(webClient, session.project.projectId, threadId, comment.message);
     try {
       await session.applyOperations(document.documentId, joined.version, [
-        { p: position, c: comment.quoteText, t: threadId },
+        { p: position, c: quoteText, t: threadId },
       ]);
     } catch (error) {
       await deleteCommentThread(webClient, session.project.projectId, document.documentId, threadId).catch(
@@ -45,6 +47,6 @@ export function addCommentAction(context: ToolContext, comment: NewComment): Pro
       );
       throw error;
     }
-    return textResult(`Commented on "${comment.quoteText}" in ${document.path} (thread ${threadId}).`);
+    return textResult(`Commented on "${quoteText}" in ${document.path} (thread ${threadId}).`);
   });
 }

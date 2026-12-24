@@ -148,6 +148,10 @@ export class FakeFileTreeRoutes implements FakeWebRoutes {
       folderId = this.realtime.tree.ensureFolder(folderPath ? `${folderPath}/${directory}` : directory);
     }
     const entity = this.realtime.tree.upload(folderId, name, file, TEXT_EXTENSIONS.test(name));
+    if (tree.losesNextUploadAnswer) {
+      tree.losesNextUploadAnswer = false;
+      return { status: 502 };
+    }
     return jsonAnswer({ success: true, entity_id: entity.id, entity_type: entity.type, hash: "fake-hash" });
   }
 

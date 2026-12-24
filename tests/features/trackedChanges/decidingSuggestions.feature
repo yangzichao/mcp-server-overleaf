@@ -8,29 +8,29 @@ Feature: Accepting or rejecting suggestions changes the paper for everyone
     Given I am signed in to Overleaf with a paper whose third line reads "Hello world."
 
   Scenario: Accepting every suggestion makes it the paper's text
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     When I accept every suggestion in "main.tex"
     Then the reply says 2 suggestions were accepted in "main.tex"
-    And the paper reads "Hello, brave new world." on line 3
+    And the paper reads "Good morning everyone!" on line 3
     And Overleaf holds no suggestions in "main.tex"
 
   Scenario: Accepting one suggestion by id leaves the others pending
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     When I accept only the suggested insertion
     Then the reply says 1 suggestion was accepted in "main.tex"
     And the only suggestion still pending is the deletion of "Hello world."
 
   Scenario: Rejecting every suggestion puts the paper back as it was
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     When I reject every suggestion in "main.tex"
     Then the reply says 2 suggestions were rejected in "main.tex"
     And the paper is exactly as it was before the suggestion
     And Overleaf holds no suggestions in "main.tex"
 
   Scenario: Rejecting one suggestion by id leaves the others pending
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     When I reject only the suggested insertion
-    Then the paper no longer contains "brave new world"
+    Then the paper no longer contains "Good morning"
     And the only suggestion still pending is the deletion of "Hello world."
 
   Scenario: Rejecting a suggested deletion brings the text back
@@ -54,13 +54,13 @@ Feature: Accepting or rejecting suggestions changes the paper for everyone
     And Overleaf holds no suggestions in "main.tex"
 
   Scenario: An unknown suggestion id decides nothing at all
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     When I reject the suggested insertion together with the id "not-a-change"
     Then the reply says there is no tracked change "not-a-change" in "main.tex"
     And Overleaf still holds 2 suggestions in "main.tex"
 
   Scenario: Deciding needs either the ids or all of them, stated explicitly
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     When I accept suggestions in "main.tex" without naming any or asking for all
     Then the reply asks for either changeIds or all
     And Overleaf still holds 2 suggestions in "main.tex"
@@ -70,7 +70,7 @@ Feature: Accepting or rejecting suggestions changes the paper for everyone
     Then the reply says there are no tracked changes in "main.tex"
 
   Scenario Outline: An account that may not edit cannot decide suggestions
-    Given I have suggested replacing "Hello world." with "Hello, brave new world."
+    Given I have suggested replacing "Hello world." with "Good morning everyone!"
     And my access to the project becomes "<access>"
     When I "<decision>" every suggestion in "main.tex"
     Then the reply says the account has "<wording>" access and needs edit access
@@ -85,7 +85,7 @@ Feature: Accepting or rejecting suggestions changes the paper for everyone
 
   Scenario Outline: An account that may edit can decide suggestions
     Given my access to the project is "<access>"
-    And I have suggested replacing "Hello world." with "Hello, brave new world."
+    And I have suggested replacing "Hello world." with "Good morning everyone!"
     When I "<decision>" every suggestion in "main.tex"
     Then Overleaf holds no suggestions in "main.tex"
 

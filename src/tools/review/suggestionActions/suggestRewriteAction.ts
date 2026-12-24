@@ -1,5 +1,5 @@
 import { replaceSectionText } from "../../../latex/parseLatexSections.js";
-import { requireEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
+import { toEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
 import { generateTrackedChangeIdSeed } from "../../../overleaf/realtime/overleafRealtimeSession.js";
 import { buildTextChangeOperations } from "../../../overleaf/realtime/textChanges/textChangeOperations.js";
 import { requireSectionByTitle } from "../../reading/readSectionByTitle.js";
@@ -26,18 +26,18 @@ export interface SuggestedRewrite {
  * comments.
  */
 export function suggestRewrite(context: ToolContext, rewrite: SuggestedRewrite): Promise<ToolTextResult> {
-  requireEditorSafeText(rewrite.content, "content");
+  const content = toEditorSafeText(rewrite.content, "content");
   return withReviewSession(context, rewrite.project, async (session) => {
     requireReviewCapableProject(session);
     const document = requireDocument(session, rewrite.path);
     const joined = await session.joinDocument(document.documentId);
     const text = joined.lines.join("\n");
 
-    let newText = rewrite.content;
+    let newText = content;
     let scope = `the whole of ${document.path}`;
     if (rewrite.sectionTitle !== undefined) {
       const section = requireSectionByTitle(document.path, text, rewrite.sectionTitle);
-      newText = replaceSectionText(text, section, rewrite.content);
+      newText = replaceSectionText(text, section, content);
       scope = `\\${section.level}{${section.title}} (lines ${section.startLine}-${section.endLine}) in ${document.path}`;
     }
 

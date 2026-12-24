@@ -27,6 +27,22 @@
 - In an environment file, a comment after a value is not part of the value, and a variable the
   client passes empty does not hide the one in the file. A password in `OVERLEAF_GIT_BASE_URL` is
   removed from error messages.
+- An edit to Overleaf's editor that is refused, or whose connection drops, no longer stops the
+  server. It used to exit half a minute later, or at once when a co-author's edit failed.
+- An edit is reported as done only when Overleaf kept it. Overleaf confirms an edit before it
+  checks the document's size and its suggestions, so an edit over the 2 MB limit, or a suggestion
+  in a document with 2000 of them, was reported as done although it was thrown away.
+- When nobody can tell whether an edit or a folder upload arrived, the reply says so and asks to
+  read the document before sending it again. It arrives at once instead of after 30 seconds.
+- `replace_text` in the editor and `suggest` send only the characters that differ. They used to
+  replace the whole snippet, which removed the comments and co-authors' suggestions in it.
+- Rejecting a suggested deletion while a co-author types puts the text back once. It used to
+  report that the suggestion was still pending, and rejecting it again inserted the text twice.
+- Rejecting a suggestion next to another one no longer reports the neighbour as not decided when
+  Overleaf joins the two under one id.
+- Windows line ends are sent as the line ends Overleaf stores. Overleaf threw away a suggestion
+  that contained one, and an edit above a comment.
+- The editor tools find `././main.tex` and `sections//intro.tex`, as the file tools do.
 
 ## 0.6.4
 

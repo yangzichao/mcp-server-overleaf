@@ -37,14 +37,14 @@ describe("the review tools", () => {
       action: "suggest",
       path: "main.tex",
       findText: "Hello world.",
-      replaceWith: "Hello, brave new world.",
+      replaceWith: "Good morning everyone!",
     });
     expect(suggestion).toContain("review panel");
 
     const listed = await client.call("read_review", { view: "tracked_changes", path: "main.tex" });
     expect(listed).toContain("2 tracked changes in main.tex");
     expect(listed).toContain('line 3: delete "Hello world."');
-    expect(listed).toContain('line 3: insert "Hello, brave new world."');
+    expect(listed).toContain('line 3: insert "Good morning everyone!"');
   });
 
   it("refuses a suggestion whose text appears twice rather than picking one", async () => {
