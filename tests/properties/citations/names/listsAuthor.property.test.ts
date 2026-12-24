@@ -1,8 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { listsAuthor } from "../../../src/citations/authorNames.js";
-import { decoratedWord, titleWord } from "./titleWordArbitraries.js";
+import { listsAuthor } from "../../../../src/citations/names/listsAuthor.js";
+import { decoratedWord, titleWord } from "../titles/titleWordArbitraries.js";
 
 const familyName = fc.stringMatching(/^[A-Z][a-z]{1,9}$/);
 const otherAuthors = fc.array(familyName, { maxLength: 4 });

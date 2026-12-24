@@ -1,12 +1,14 @@
-import { listsAuthor } from "./authorNames.js";
-import { findArxivId, findDoi, findFirstAuthorFamilyName } from "./citationIdentifiers.js";
+import { findArxivId, findDoi } from "./identifiers/findIdentifiers.js";
 import type {
   IdentifierLookup,
   MetadataServices,
   SearchCandidate,
 } from "./metadataServices/metadataServices.js";
+import { listsAuthor } from "./names/listsAuthor.js";
+import { firstFamilyName } from "./names/personNames.js";
 import type { BibliographyRecord } from "./parseBibliographyRecords.js";
-import { normalizeTitleWords, SAME_WORK_THRESHOLD, titleSimilarity } from "./titleSimilarity.js";
+import { SAME_WORK_THRESHOLD, titleSimilarity } from "./titles/titleSimilarity.js";
+import { searchWords } from "./titles/titleWords.js";
 
 /**
  * Decides whether one .bib entry names a real, matching work.
@@ -96,17 +98,13 @@ async function searchByTitle(
   title: string,
   services: MetadataServices,
 ): Promise<CitationVerdict> {
-  const query = [
-    normalizeTitleWords(title).join(" "),
-    findFirstAuthorFamilyName(record),
-    record.fields.get("year")?.replace(/[{}]/g, ""),
-  ]
+  const familyName = firstFamilyName(record.fields.get("author"));
+  const query = [searchWords(title), familyName, record.fields.get("year")?.replace(/[{}]/g, "")]
     .filter(Boolean)
     .join(" ");
   const search = await services.searchCrossref(query);
   if (search.outcome === "unavailable") return { kind: "not-checked", reason: search.detail };
 
-  const familyName = findFirstAuthorFamilyName(record);
   const scored = search.candidates.map((candidate) => scoreCandidate(title, candidate));
   const match = mostSimilar(
     scored.filter(

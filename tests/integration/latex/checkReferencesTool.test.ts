@@ -19,7 +19,7 @@ const MAIN = [
   "\\bibliography{refs}",
   "\\end{document}",
 ].join("\n");
-const METHOD = "\\section{Method}\\label{sec:method}\n\\subsection{Data}\nAs \\cite{Jones2019} found.\n";
+const METHOD = "\\section{Method}\\label{sec:method}\n\\subsection{Data}\nAs \\cite{Jones2018} found.\n";
 const BIBLIOGRAPHY = "@article{smith2020,\n}\n@article{jones2019,\n}\n@book{unused2000,\n}\n";
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
 
@@ -51,9 +51,7 @@ describe("the LaTeX source checks", () => {
     const answer = await (await startClient()).call("check_references", {});
     expect(answer).toContain("Checked main.tex and 1 file it includes with refs.bib: 3 problems:");
     expect(answer).toContain("fig:missing  \\ref at main.tex:5");
-    expect(answer).toContain(
-      "Jones2019  \\cite at sections/method.tex:3; jones2019 exists, which differs only in letter case",
-    );
+    expect(answer).toContain("Jones2018  \\cite at sections/method.tex:3");
     expect(answer).toContain(
       "\\includegraphics{figures/absent}  at main.tex:7; looked for figures/absent.pdf",
     );

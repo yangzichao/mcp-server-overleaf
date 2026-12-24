@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-
-import { listsAuthor } from "../../src/citations/authorNames.js";
 import { parseCrossrefSearchCandidates } from "../../src/citations/metadataServices/parseCrossrefWorks.js";
+import { listsAuthor } from "../../src/citations/names/listsAuthor.js";
 
 describe("parseCrossrefSearchCandidates", () => {
   it("reads DOI, titles, people and organisations as authors, and the issued year", () => {

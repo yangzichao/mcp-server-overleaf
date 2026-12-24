@@ -39,6 +39,7 @@ const directive: fc.Arbitrary<IncludeDirective> = fc
       importDirectory: isImport ? importDirectory : undefined,
       importIsRelative: command === "subimport",
       alwaysAddsTexExtension: command === "include",
+      isWithoutBraces: false,
       index: 0,
       length: 0,
     };
@@ -46,6 +47,7 @@ const directive: fc.Arbitrary<IncludeDirective> = fc
 const includer = fc.record({
   path: fc.constantFrom("main.tex", "chapters/intro.tex", "北京/intro.tex"),
   baseDirectory: fc.constantFrom("", "chapters", "北京"),
+  mainDirectory: fc.constantFrom("", "chapters", "北京"),
 });
 
 describe("resolveIncludeTarget properties", () => {

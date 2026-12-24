@@ -5,7 +5,7 @@ Feature: Broken references are found without compiling
   before anyone compiles.
 
   Background:
-    Given the co-author has published a paper with a method section, a bibliography and a figure
+    Given the co-author has published a paper with a method section, a biblatex bibliography and a figure
 
   Scenario: Each problem is reported with the file and line to fix
     When I check the references

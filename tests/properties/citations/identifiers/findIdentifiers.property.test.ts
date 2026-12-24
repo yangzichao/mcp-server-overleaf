@@ -1,12 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import {
-  findArxivId,
-  findDoi,
-  findFirstAuthorFamilyName,
-} from "../../../src/citations/citationIdentifiers.js";
-import type { BibliographyRecord } from "../../../src/citations/parseBibliographyRecords.js";
+import { findArxivId, findDoi } from "../../../../src/citations/identifiers/findIdentifiers.js";
+import type { BibliographyRecord } from "../../../../src/citations/parseBibliographyRecords.js";
 
 function recordWith(fields: Record<string, string>): BibliographyRecord {
   return {
@@ -27,6 +23,12 @@ const doiSpelling = fc.constantFrom(
   (written: string) => `https://doi.org/${written}`,
   (written: string) => `http://dx.doi.org/${written}`,
   (written: string) => `{${written}}`,
+  (written: string) => `doi.org/${written}`,
+  (written: string) => `https://www.doi.org/${written}`,
+  (written: string) => written.replaceAll("_", "\\_"),
+  (written: string) => written.replaceAll("_", "{\\_}"),
+  (written: string) => written.replaceAll("<", "\\textless ").replaceAll(">", "\\textgreater{}"),
+  (written: string) => `https://doi.org/${encodeURIComponent(written)}`,
 );
 
 const newArxivId = fc
@@ -48,30 +50,15 @@ const arxivPlacement = fc.constantFrom(
   (id: string) => ({ archiveprefix: "arXiv", eprint: id }),
   (id: string) => ({ eprinttype: "arxiv", eprint: `arXiv:${id}` }),
   (id: string) => ({ url: `https://arxiv.org/abs/${id}` }),
+  (id: string) => ({ eprint: id, primaryclass: "cs.CL" }),
+  (id: string) => ({ archiveprefix: "arXiv", eprint: `${id} [cs]` }),
+  (id: string) => ({ journal: "CoRR", volume: `abs/${id}` }),
+  (id: string) => ({ publisher: "arXiv", number: `arXiv:${id}` }),
+  (id: string) => ({ url: `https://arxiv.org/html/${id}` }),
   (id: string) => ({ url: `https://arxiv.org/pdf/${id}.pdf` }),
   (id: string) => ({ journal: `arXiv preprint arXiv:${id}` }),
   (id: string) => ({ note: `arXiv: ${id}` }),
 );
-
-const nameWord = fc
-  .stringMatching(/^[A-Z][a-z]{1,9}$/)
-  .filter((word) => !["and", "others"].includes(word.toLowerCase()));
-const authorField = fc
-  .record({
-    family: nameWord,
-    given: fc.array(nameWord, { minLength: 1, maxLength: 2 }),
-    familyFirst: fc.boolean(),
-    braced: fc.boolean(),
-    coauthors: fc.array(nameWord, { maxLength: 3 }),
-    separator: fc.constantFrom(" and ", " AND ", "\nand "),
-  })
-  .map((author) => {
-    const family = author.braced ? `{${author.family}}` : author.family;
-    const first = author.familyFirst
-      ? `${family}, ${author.given.join(" ")}`
-      : `${author.given.join(" ")} ${family}`;
-    return { family: author.family, written: [first, ...author.coauthors].join(author.separator) };
-  });
 
 describe("findDoi properties", () => {
   it("finds a DOI in the doi field in any common spelling", () => {
@@ -109,16 +96,6 @@ describe("findArxivId properties", () => {
     fc.assert(
       fc.property(arxivId, arxivPlacement, (id, place) => {
         expect(findArxivId(recordWith(place(id)))).toBe(id);
-      }),
-    );
-  });
-});
-
-describe("findFirstAuthorFamilyName properties", () => {
-  it("takes the first author's family name in either name order, braced or not", () => {
-    fc.assert(
-      fc.property(authorField, ({ family, written }) => {
-        expect(findFirstAuthorFamilyName(recordWith({ author: written }))).toBe(family);
       }),
     );
   });

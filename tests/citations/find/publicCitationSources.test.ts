@@ -45,8 +45,13 @@ describe("public citation sources", () => {
     services.doiBibtex.set("10.1109/cvpr.2016.90", HE_2016_BIBTEX);
     services.dois.set("10.5555/csl-only", { title: "Only CSL JSON" });
     services.doiBibtex.set("10.5555/landing", "<!DOCTYPE html><html><title>Publisher</title></html>");
+    services.doisUnknownToTheirAgency.add("10.5555/agency");
     const citationSources = sources();
 
+    expect(await citationSources.fetchDoiBibtex("10.5555/agency")).toMatchObject({
+      outcome: "unavailable",
+      detail: expect.stringContaining("the DOI exists"),
+    });
     expect(await citationSources.fetchDoiBibtex("10.1109/cvpr.2016.90")).toEqual({
       outcome: "found",
       bibtex: HE_2016_BIBTEX,
@@ -57,13 +62,13 @@ describe("public citation sources", () => {
     });
     expect(await citationSources.fetchDoiBibtex("10.5555/csl-only")).toMatchObject({
       outcome: "unavailable",
-      detail: expect.stringContaining("offers no BibTeX for it (doi.org answered 406)"),
+      detail: expect.stringContaining("offers no BibTeX for it (it answered 406)"),
     });
     expect(await citationSources.fetchDoiBibtex("10.5555/landing")).toMatchObject({
       outcome: "unavailable",
       detail: expect.stringContaining("web page rather than BibTeX"),
     });
-    expect(services.requests[0]).toMatchObject({
+    expect(services.requests[2]).toMatchObject({
       path: "/doi/10.1109/cvpr.2016.90",
       accept: "application/x-bibtex",
     });

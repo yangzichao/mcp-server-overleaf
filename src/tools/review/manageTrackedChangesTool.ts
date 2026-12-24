@@ -39,7 +39,7 @@ const manageTrackedChangesInput = toolInput({
     .string()
     .optional()
     .describe(
-      "suggest, with content, for one whole section: its title as in the sectioning command, matched case-insensitively with a substring fallback.",
+      "suggest, with content, for one whole section: its title as in the sectioning command, matched case-insensitively with a substring fallback, and refused when several sections match; write a repeated title with the one above it, as in Study 2 > Results.",
     ),
   content: z
     .string()

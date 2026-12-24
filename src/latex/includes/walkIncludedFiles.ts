@@ -1,4 +1,5 @@
 import { prepareLatexSource } from "../source/prepareLatexSource.js";
+import { directoryOf } from "../source/projectPaths.js";
 import { locationOf, type ScannedSource, type SourceLocation, scanSource } from "../source/scannedSource.js";
 import {
   describeIncludeDirective,
@@ -6,6 +7,7 @@ import {
   type IncludeDirective,
 } from "./findIncludeDirectives.js";
 import { resolveIncludeTarget } from "./resolveIncludeTarget.js";
+import { isTexFileOfTheDistribution } from "./texDistributionFiles.js";
 
 /**
  * Reads a document the way TeX would: the root file, then every file it includes, in the
@@ -51,6 +53,7 @@ export async function walkIncludedFiles(reader: ProjectSourceReader, rootPath: s
   const visited: VisitedSourceFile[] = [];
   const missingIncludes: MissingProjectFile[] = [];
   const seen = new Set<string>([rootPath]);
+  const mainDirectory = directoryOf(rootPath);
   let pathsBuiltFromMacros = 0;
 
   async function visit(path: string, baseDirectory: string, depth: number): Promise<void> {
@@ -63,9 +66,10 @@ export async function walkIncludedFiles(reader: ProjectSourceReader, rootPath: s
     visited.push(file);
 
     for (const directive of scan.directives) {
-      const resolution = resolveIncludeTarget(directive, file, reader.projectFiles);
+      const resolution = resolveIncludeTarget(directive, { ...file, mainDirectory }, reader.projectFiles);
       includes.push({ directive, includedPath: resolution.path });
       if (resolution.path === undefined) {
+        if (isTexFileOfTheDistribution(directive.fileName)) continue;
         missingIncludes.push({
           written: describeIncludeDirective(directive),
           location: locationOf(source, directive.index),
@@ -79,6 +83,6 @@ export async function walkIncludedFiles(reader: ProjectSourceReader, rootPath: s
     }
   }
 
-  await visit(rootPath, "", 0);
+  await visit(rootPath, mainDirectory, 0);
   return { visited, missingIncludes, pathsBuiltFromMacros };
 }

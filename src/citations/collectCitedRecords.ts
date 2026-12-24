@@ -1,5 +1,7 @@
+import { BIBTEX_READING_RULES } from "../latex/bibliography/bibliographyReadingRules.js";
 import { chooseBibliographyReadingRules } from "../latex/bibliography/chooseBibliographyReadingRules.js";
 import { readBibliographyFiles } from "../latex/bibliography/readBibliographyFiles.js";
+import { withFilesWrittenByDocument } from "../latex/includes/filesWrittenByDocument.js";
 import { type ProjectSourceReader, walkIncludedFiles } from "../latex/includes/walkIncludedFiles.js";
 import { findCitations } from "../latex/references/findCitations.js";
 import { locateBibliographyFiles } from "../latex/references/locateBibliographyFiles.js";
@@ -22,36 +24,41 @@ export interface CitedBibliography {
 }
 
 export async function collectCitedRecords(
-  reader: ProjectSourceReader,
+  projectReader: ProjectSourceReader,
   mainTexFile: string,
 ): Promise<CitedBibliography> {
+  const reader = await withFilesWrittenByDocument(projectReader, mainTexFile);
   const { visited } = await walkIncludedFiles(reader, mainTexFile);
   const scans = visited.map(findCitations);
   const citedKeys = [...new Set(scans.flatMap((scan) => scan.citations.map((citation) => citation.key)))];
   const citesEveryEntry = scans.some((scan) => scan.citesEveryEntry);
 
   const { files } = locateBibliographyFiles(visited, reader.projectFiles);
-  const records = parseBibliographyRecords(
-    await readBibliographyFiles(reader, files),
-    chooseBibliographyReadingRules(visited),
-  );
+  const rules = chooseBibliographyReadingRules(visited);
+  const records = parseBibliographyRecords(await readBibliographyFiles(reader, files), rules);
+  // BibTeX finds smith2020 for \cite{Smith2020}, and biber does not.
+  const asMatched = (key: string) => (rules === BIBTEX_READING_RULES ? key.toLowerCase() : key);
   const recordsByKey = new Map<string, BibliographyRecord>();
   for (const record of records) {
-    if (!recordsByKey.has(record.key)) recordsByKey.set(record.key, record);
+    if (!recordsByKey.has(asMatched(record.key))) recordsByKey.set(asMatched(record.key), record);
   }
 
-  const citedRecords = citedKeys.flatMap((key) => {
-    const record = recordsByKey.get(key);
-    return record ? [record] : [];
-  });
+  const citedRecords = [
+    ...new Set(
+      citedKeys.flatMap((key) => {
+        const record = recordsByKey.get(asMatched(key));
+        return record ? [record] : [];
+      }),
+    ),
+  ];
   const uncitedRecords = citesEveryEntry
-    ? [...recordsByKey.values()].filter((record) => !citedKeys.includes(record.key))
+    ? [...recordsByKey.values()].filter((record) => !citedRecords.includes(record))
     : [];
   return {
     bibliographyFiles: files,
     records: [...citedRecords, ...uncitedRecords],
     allRecords: [...recordsByKey.values()],
-    keysWithoutEntries: citedKeys.filter((key) => !recordsByKey.has(key)),
+    keysWithoutEntries: citedKeys.filter((key) => !recordsByKey.has(asMatched(key))),
     citesEveryEntry,
   };
 }

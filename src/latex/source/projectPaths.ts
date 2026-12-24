@@ -1,6 +1,6 @@
 /**
- * Path arithmetic for paths written inside LaTeX source. Overleaf runs TeX in the project
- * root, so these are project paths with forward slashes, never paths on this machine.
+ * Path arithmetic for paths written inside LaTeX source. These are project paths with forward
+ * slashes, never paths on this machine.
  */
 
 export function directoryOf(projectPath: string): string {

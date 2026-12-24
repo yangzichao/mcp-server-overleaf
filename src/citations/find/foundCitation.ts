@@ -1,4 +1,4 @@
-import { findArxivId, findDoi } from "../citationIdentifiers.js";
+import { findArxivId, findDoi } from "../identifiers/findIdentifiers.js";
 import type { BibliographyRecord } from "../parseBibliographyRecords.js";
 import { type BibtexEntryDraft, findMissingFields, formatBibtexEntry } from "./bibtex/bibtexEntry.js";
 import { CitationKeyRegistry } from "./keys/citationKeyRegistry.js";

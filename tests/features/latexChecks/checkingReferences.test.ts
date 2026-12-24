@@ -9,14 +9,14 @@ const paperWithReferenceProblems: readonly PublishedFile[] = [
   {
     path: "main.tex",
     content: [
-      "\\documentclass{article}",
+      "\\documentclass{article}\\usepackage{biblatex}\\addbibresource{refs.bib}",
       "\\begin{document}",
       "\\section{Introduction}\\label{sec:intro}",
       "\\input{sections/method}",
       "See \\ref{sec:method} and \\ref{fig:missing}, after \\cite{smith2020}.",
       "\\includegraphics{figures/plot}",
       "\\includegraphics{figures/absent}",
-      "\\bibliography{refs}",
+      "\\printbibliography",
       "\\end{document}",
     ].join("\n"),
     commitMessage: "Draft",
@@ -116,7 +116,7 @@ describeFeature(feature, ({ Background, Scenario, AfterEachScenario, defineSteps
 
   Background(({ Given }) => {
     Given(
-      "the co-author has published a paper with a method section, a bibliography and a figure",
+      "the co-author has published a paper with a method section, a biblatex bibliography and a figure",
       async () => {
         project = await ConnectedOverleafProject.openWith({ publishedFiles: paperWithReferenceProblems });
       },

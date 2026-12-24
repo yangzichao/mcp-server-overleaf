@@ -1,4 +1,4 @@
-import { formatCompileReport } from "../../latex/formatCompileReport.js";
+import { formatCompileReport } from "../../latex/compileReport/formatCompileReport.js";
 import { containsDocumentEnvironment, guessMainTexFile } from "../../latex/latexProjectFiles.js";
 import { compileLatexProject } from "../../workflow/compileLatexProject.js";
 import { redactConfiguredSecrets } from "../redactConfiguredSecrets.js";

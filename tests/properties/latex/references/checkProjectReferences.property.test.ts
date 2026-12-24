@@ -34,6 +34,8 @@ const token: fc.Arbitrary<Token> = fc.oneof(
   }),
 );
 const bibliography = fc.constantFrom("entries" as const, "named but missing" as const, "none" as const);
+/** BibTeX reads the files \\bibliography names and ignores the case of a key; biber does not. */
+const bibliographyCommand = fc.constantFrom("\\bibliography{refs}", "\\addbibresource{refs.bib}");
 
 function written(tokenToWrite: Token): string {
   return tokenToWrite.kind === "label"
@@ -65,6 +67,7 @@ const project = fc.record({
   mainTokens: fc.array(token, { maxLength: 6 }),
   partTokens: fc.array(token, { maxLength: 6 }),
   bibliography,
+  bibliographyCommand,
   entryKeys: fc.array(key, { maxLength: 4 }),
   unusedTexFiles: fc.uniqueArray(fc.constantFrom("unused.tex", "chapters/old.tex", "a.TEX"), {
     maxLength: 2,
@@ -76,10 +79,20 @@ describe("checkProjectReferences properties", () => {
     await fc.assert(
       fc.asyncProperty(
         project,
-        async ({ mainTokens, partTokens, bibliography: bib, entryKeys, unusedTexFiles }) => {
-          const bibliographyCommand = bib === "none" ? "" : "\n\\bibliography{refs}";
+        async ({
+          mainTokens,
+          partTokens,
+          bibliography: bib,
+          bibliographyCommand: command,
+          entryKeys,
+          unusedTexFiles,
+        }) => {
+          const asMatched = (each: string) =>
+            command.startsWith("\\bibliography") ? each.toLowerCase() : each;
+          const isIn = (each: string, others: readonly string[]) =>
+            others.some((other) => asMatched(other) === asMatched(each));
           const files: Record<string, string> = {
-            "main.tex": `\\input{part}\n${mainTokens.map(written).join("\n")}${bibliographyCommand}\n`,
+            "main.tex": `\\input{part}\n${mainTokens.map(written).join("\n")}${bib === "none" ? "" : `\n${command}`}\n`,
             "part.tex": `${partTokens.map(written).join("\n")}\n`,
             ...Object.fromEntries(unusedTexFiles.map((path) => [path, "\\section{Old}\n"])),
           };
@@ -108,16 +121,16 @@ describe("checkProjectReferences properties", () => {
             repeated(entries, (entryKey) => entryKey.toLowerCase()),
           );
           expect(report.unusedBibliographyEntries).toEqual(
-            unique(entries).filter((entry) => !citations.includes(entry)),
+            unique(entries).filter((entry) => !isIn(entry, citations)),
           );
           expect(report.undefinedCitations.map((undefinedKey) => undefinedKey.key)).toEqual(
             bib === "named but missing"
               ? []
-              : unique(citations).filter((citation) => !entries.includes(citation)),
+              : unique(citations).filter((citation) => !isIn(citation, entries)),
           );
           expect(report.citationsNotCheckedBecause !== undefined).toBe(bib === "named but missing");
           expect(report.missingFiles.map((missing) => missing.written)).toEqual(
-            bib === "named but missing" ? ["\\bibliography{refs}"] : [],
+            bib === "named but missing" ? [command] : [],
           );
         },
       ),

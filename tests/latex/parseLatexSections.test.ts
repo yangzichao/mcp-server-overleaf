@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   extractSectionText,
-  findSectionByTitle,
   parseLatexSections,
   replaceSectionText,
 } from "../../src/latex/parseLatexSections.js";
+import { findSectionsByTitle } from "../../src/latex/sections/findSectionsByTitle.js";
 
 /** Rewrites the named section and returns the whole file, the way edit_file's replace_section does. */
 function rewriteSection(source: string, title: string, replacement: string): string {
-  const section = findSectionByTitle(parseLatexSections(source), title);
+  const [section] = findSectionsByTitle(parseLatexSections(source), title);
   if (!section) throw new Error(`no section titled ${title}`);
   return replaceSectionText(source, section, replacement);
 }
@@ -114,31 +114,10 @@ describe("section boundaries against trailing matter", () => {
   });
 });
 
-describe("findSectionByTitle", () => {
-  const sections = parseLatexSections("\\section{Introduction}\na\n\\section{Empirical Strategy}\nb");
-
-  it("matches exactly, ignoring case", () => {
-    expect(findSectionByTitle(sections, "iNtRoDuCtIoN")?.title).toBe("Introduction");
-  });
-
-  it("falls back to a substring match", () => {
-    expect(findSectionByTitle(sections, "Empirical")?.title).toBe("Empirical Strategy");
-  });
-
-  it("returns null when nothing matches", () => {
-    expect(findSectionByTitle(sections, "Conclusion")).toBeNull();
-  });
-
-  it("prefers the exact match over an earlier substring match", () => {
-    const withOverlap = parseLatexSections("\\section{Results and Discussion}\na\n\\section{Results}\nb");
-    expect(findSectionByTitle(withOverlap, "Results")?.startLine).toBe(3);
-  });
-});
-
 describe("extractSectionText", () => {
   it("returns the heading together with its body", () => {
     const source = "\\section{One}\nbody\n\\section{Two}\nother";
-    const section = findSectionByTitle(parseLatexSections(source), "One");
+    const [section] = parseLatexSections(source);
     expect(extractSectionText(source, section!)).toBe("\\section{One}\nbody");
   });
 });

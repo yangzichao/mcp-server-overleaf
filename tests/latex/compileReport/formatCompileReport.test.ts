@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCompileReport } from "../../src/latex/formatCompileReport.js";
-import type { CompileResult } from "../../src/workflow/compileLatexProject.js";
+import { formatCompileReport } from "../../../src/latex/compileReport/formatCompileReport.js";
+import type { CompileResult } from "../../../src/workflow/compileLatexProject.js";
 
 function result(overrides: Partial<CompileResult> = {}): CompileResult {
   return {
@@ -36,11 +36,12 @@ describe("formatCompileReport", () => {
   });
 
   // A run with hundreds of overfull-hbox warnings would otherwise bury the errors.
-  it("caps the warnings it reports", () => {
+  it("caps the warnings it reports and says how many it left out", () => {
     const warnings = Array.from({ length: 40 }, (_, index) => `warning ${index}`);
     const report = formatCompileReport(result({ warningLines: warnings }));
     expect(report).toContain("warning 14");
     expect(report).not.toContain("warning 15");
+    expect(report).toContain("  … and 25 more");
   });
 
   it("omits empty sections entirely", () => {

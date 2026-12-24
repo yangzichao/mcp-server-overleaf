@@ -69,6 +69,30 @@
   `discard_local_changes` counts the files inside new folders, and catches up with Overleaf even
   when there is nothing to discard.
 - The PDFs that epstopdf makes from EPS figures during a local compile are not published.
+- A local compile works for a document that takes chapters from a folder with `\include`. It always
+  failed with "I can't write on file", because latexmk did not create the folder for the output.
+- A local compile of a main file that is itself in a folder finds the files beside it, as Overleaf
+  does, and `check_references` resolves paths from that folder too.
+- The compile report lists missing references and citations before other warnings, and wide boxes
+  last. Each warning appears once, lines that TeX broke after 79 characters are joined, and errors
+  over the limit are counted as "… and N more".
+- `sectionTitle` is refused when several sections match it, and the reply lists them. The first one
+  used to be read or replaced without a word. `Study 2 > Results` names one of two sections called
+  Results.
+- Sections are found when a title runs over two lines or follows a short title, and headings in
+  comments, `\iffalse`, listings, macro definitions and the text after `\end{document}` are not
+  sections. Replacing the last section keeps the environment around it.
+- `check_references` no longer reports as a problem: a citation key in another case under BibTeX, a
+  listing's label, `\input` without braces, files that every TeX distribution has, labels read with
+  `xr`, a `.bib` file the document writes itself, a second bibliography made with `multibib`, or a
+  label after a percent sign in `\url` or `\verb`.
+- `look_up_citations` with `verify` no longer confirms a paper whose title differs in the word that
+  matters, such as "Attention is not all you need" for "Attention is all you need". It does accept
+  other spellings, a subtitle left off, and accents, Greek letters and markup however they are
+  written.
+- `look_up_citations` reads a DOI or arXiv id in more of the fields and spellings that reference
+  managers write, and says that a DOI exists when only its registration agency has no metadata for
+  it. It used to say that the DOI does not exist.
 
 ## 0.6.4
 

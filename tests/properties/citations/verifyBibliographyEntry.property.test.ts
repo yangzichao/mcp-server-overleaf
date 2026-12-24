@@ -1,20 +1,17 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { listsAuthor } from "../../../src/citations/authorNames.js";
-import {
-  findArxivId,
-  findDoi,
-  findFirstAuthorFamilyName,
-} from "../../../src/citations/citationIdentifiers.js";
+import { findArxivId, findDoi } from "../../../src/citations/identifiers/findIdentifiers.js";
 import type {
   IdentifierLookup,
   MetadataServices,
   SearchCandidate,
   SearchLookup,
 } from "../../../src/citations/metadataServices/metadataServices.js";
+import { listsAuthor } from "../../../src/citations/names/listsAuthor.js";
+import { firstFamilyName } from "../../../src/citations/names/personNames.js";
 import type { BibliographyRecord } from "../../../src/citations/parseBibliographyRecords.js";
-import { SAME_WORK_THRESHOLD, titleSimilarity } from "../../../src/citations/titleSimilarity.js";
+import { SAME_WORK_THRESHOLD, titleSimilarity } from "../../../src/citations/titles/titleSimilarity.js";
 import { verifyBibliographyEntry } from "../../../src/citations/verifyBibliographyEntry.js";
 
 const TITLES = [
@@ -135,7 +132,7 @@ describe("verifyBibliographyEntry properties", () => {
         const verdict = await verifyBibliographyEntry(entry, answeringServices(given).services);
         if (verdict.kind !== "confirmed" || verdict.via !== "search") return;
         const entryTitle = entry.fields.get("title") ?? "";
-        const familyName = findFirstAuthorFamilyName(entry);
+        const familyName = firstFamilyName(entry.fields.get("author"));
         const candidates = given.search.outcome === "searched" ? given.search.candidates : [];
         expect(
           candidates.some(

@@ -1,3 +1,5 @@
+import { plainRegistryText } from "../text/registryMarkup.js";
+
 /**
  * What the citation check asks of the outside world, kept behind an interface so the
  * verdict logic can be tested without a network and the services can change underneath it.
@@ -34,8 +36,10 @@ export function firstString(value: unknown): string | undefined {
   return undefined;
 }
 
-/** The title on its own and joined to its subtitle, since a .bib file may hold either. */
+/** The title on its own and joined to its subtitle, since a .bib file may hold either, without markup. */
 export function titleForms(title: string | undefined, subtitle: string | undefined): string[] {
-  if (!title) return [];
-  return subtitle ? [title, `${title}: ${subtitle}`] : [title];
+  const plainTitle = plainRegistryText(title ?? "");
+  const plainSubtitle = plainRegistryText(subtitle ?? "");
+  if (plainTitle === "") return [];
+  return plainSubtitle === "" ? [plainTitle] : [plainTitle, `${plainTitle}: ${plainSubtitle}`];
 }

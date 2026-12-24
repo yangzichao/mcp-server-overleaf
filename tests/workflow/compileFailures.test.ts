@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatCompileReport } from "../../src/latex/compileReport/formatCompileReport.js";
 import { compileLatexProject } from "../../src/workflow/compileLatexProject.js";
 import {
   waitForRecordedProcessId,
@@ -70,13 +71,13 @@ describe("compiler failures without a TeX dependency", () => {
     expect(result.tailOfLog).toContain("Compiler unavailable");
   });
 
-  it("extracts and bounds compiler errors and warnings", async () => {
+  it("reports a bounded number of errors and warnings, and says how many it left out", async () => {
     await writeFakeExecutable(
       directory,
       "latexmk",
       `
       for (let index = 0; index < 60; index++) {
-        process.stdout.write('main.tex:12: Invalid command\\nLaTeX Warning: Missing reference\\n');
+        process.stdout.write('main.tex:' + (index + 1) + ': Invalid command\\nLaTeX Warning: Missing reference ' + index + '\\n');
       }
       process.exit(1);
     `,
@@ -84,8 +85,11 @@ describe("compiler failures without a TeX dependency", () => {
     vi.stubEnv("PATH", directory);
     const result = await compile();
     expect(result.succeeded).toBe(false);
-    expect(result.errorLines).toHaveLength(40);
-    expect(result.warningLines).toHaveLength(40);
+    const report = formatCompileReport(result).split("end of log:")[0];
+    expect(report?.match(/Invalid command/g)).toHaveLength(40);
+    expect(report).toContain("… and 20 more");
+    expect(report?.match(/Missing reference/g)).toHaveLength(15);
+    expect(report).toContain("… and 45 more");
     expect(result.tailOfLog.split("\n").length).toBeLessThanOrEqual(40);
   });
 });

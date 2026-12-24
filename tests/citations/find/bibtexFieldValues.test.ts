@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   balanceBraces,
   cleanFieldText,
-  decodeHtmlEntities,
   markupToLatex,
   normalizePages,
   toMonthMacro,
 } from "../../../src/citations/find/bibtex/bibtexFieldValues.js";
+import { decodeHtmlEntities } from "../../../src/citations/text/registryMarkup.js";
 
 describe("BibTeX field values", () => {
   it("decodes named and numeric entities, and leaves unknown ones", () => {
@@ -15,6 +15,14 @@ describe("BibTeX field values", () => {
       "Smith & Wesson \u2013 \u2014 <b> \u00a0&bogus;",
     );
     expect(decodeHtmlEntities("&#0; &#x110000;")).toBe("&#0; &#x110000;");
+  });
+
+  it("escapes a dollar sign that starts no math", () => {
+    expect(cleanFieldText("a $1 recognizer for prototypes")).toBe("a \\$1 recognizer for prototypes");
+    expect(cleanFieldText("from $5 to $10")).toBe("from \\$5 to \\$10");
+    expect(cleanFieldText("The $\\alpha$-divergence, $$x$$ and \\$3")).toBe(
+      "The $\\alpha$-divergence, $$x$$ and \\$3",
+    );
   });
 
   it("turns JATS and HTML emphasis into LaTeX, nested too, and drops other tags", () => {

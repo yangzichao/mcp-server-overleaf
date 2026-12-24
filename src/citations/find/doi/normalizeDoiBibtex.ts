@@ -1,5 +1,6 @@
 import { UNKNOWN_PROGRAM_READING_RULES } from "../../../latex/bibliography/bibliographyReadingRules.js";
 import { scanBibliographyFiles } from "../../../latex/bibliography/scanBibliographyFiles.js";
+import { readDoi, readDoiLink } from "../../identifiers/doi.js";
 import {
   type BibtexEntryDraft,
   type BibtexFieldName,
@@ -20,19 +21,10 @@ import {
  * `@incollection` both BibTeX and biblatex read correctly.
  */
 
-const DOI_LINK_PREFIX = /^https?:\/\/(?:dx\.)?doi\.org\//i;
 const ENTRY_WITHOUT_KEY = /^(\s*@\s*[A-Za-z]+\s*\{)\s*,/;
 
-function decodedLink(link: string): string {
-  try {
-    return decodeURIComponent(link);
-  } catch {
-    return link;
-  }
-}
-
 function linksToDoi(url: string, doi: string): boolean {
-  return decodedLink(url.trim()).replace(DOI_LINK_PREFIX, "").toLowerCase() === doi.toLowerCase();
+  return readDoiLink(url)?.toLowerCase() === doi.toLowerCase();
 }
 
 /** Undefined when the answer holds no entry read to its end, as an answer cut off does not. */
@@ -47,7 +39,7 @@ export function normalizeDoiBibtex(doiBibtex: string): BibtexEntryDraft | undefi
     const field = canonicalFieldName(name);
     if (field) fields[field] = value;
   }
-  const doi = fields.doi === undefined ? undefined : fields.doi.trim().replace(DOI_LINK_PREFIX, "");
+  const doi = fields.doi === undefined ? undefined : (readDoi(fields.doi) ?? fields.doi.trim());
   const url =
     fields.url !== undefined && doi !== undefined && linksToDoi(fields.url, doi) ? undefined : fields.url;
   const writtenType = entry.entryTypeInLowerCase;

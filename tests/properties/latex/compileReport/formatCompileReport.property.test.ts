@@ -1,8 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { formatCompileReport } from "../../../src/latex/formatCompileReport.js";
-import type { CompileResult } from "../../../src/workflow/compileLatexProject.js";
+import { formatCompileReport } from "../../../../src/latex/compileReport/formatCompileReport.js";
+import type { CompileResult } from "../../../../src/workflow/compileLatexProject.js";
 
 const diagnosticLine = fc.stringMatching(/^[A-Za-z0-9 !:.\\{}]{1,20}$/).map((line) => `diagnostic ${line}`);
 const compileResult: fc.Arbitrary<CompileResult> = fc.record({
@@ -35,7 +35,11 @@ describe("formatCompileReport properties", () => {
         const warningSectionEnd = afterWarningHeading.indexOf("");
         const reportedWarnings =
           warningSectionEnd === -1 ? afterWarningHeading : afterWarningHeading.slice(0, warningSectionEnd);
-        expect(reportedWarnings).toEqual(result.warningLines.slice(0, 15).map((warning) => `  ${warning}`));
+        const notShown = result.warningLines.length - 15;
+        expect(reportedWarnings).toEqual([
+          ...result.warningLines.slice(0, 15).map((warning) => `  ${warning}`),
+          ...(notShown > 0 ? [`  … and ${notShown} more`] : []),
+        ]);
         expect(reportLines.includes("end of log:")).toBe(!result.succeeded);
       }),
     );
