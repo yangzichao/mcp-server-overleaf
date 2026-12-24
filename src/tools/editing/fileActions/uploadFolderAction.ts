@@ -66,7 +66,17 @@ export async function uploadFolderAction(
   destination: string,
   listing: LocalFolderListing,
 ): Promise<string> {
-  const targets = planFolderUploadTargets(destination, listing.files);
+  const plannedTargets = planFolderUploadTargets(destination, listing.files);
+  const ignoredPaths = await repository.findIgnoredPaths(plannedTargets.map((target) => target.projectPath));
+  const targets = plannedTargets.filter((target) => !ignoredPaths.has(target.projectPath));
+  const ignored = plannedTargets
+    .filter((target) => ignoredPaths.has(target.projectPath))
+    .map(({ file }) => ({ relativePath: file.relativePath, reason: "ignored by Git" as const }));
+  if (targets.length === 0) {
+    throw new Error(
+      `Git ignores every file in ${listing.folderPath} at that place in the project, so a push would leave them all out. Nothing was copied.`,
+    );
+  }
   const replaced = await findReplacedFiles(repository, targets);
   // A text-only checkout would leave the new files outside the sparse patterns, where
   // `git add --all` skips them and the push silently goes without them.
@@ -87,7 +97,7 @@ export async function uploadFolderAction(
   return [
     `Copied ${describeCopiedFileCount(copied)} from ${listing.folderPath} into ${describeFolderUploadDestination(destination)} in the local clone${describeReplacedCount(copied)}.`,
     ...describeCopiedFiles(copied),
-    ...describeSkippedEntries(listing.skipped),
+    ...describeSkippedEntries([...listing.skipped, ...ignored]),
     "Review them with read_project (view changes), then call push_changes to publish them to Overleaf.",
   ].join("\n");
 }

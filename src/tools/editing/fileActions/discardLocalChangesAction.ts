@@ -2,13 +2,12 @@ import type { OverleafGitRepository } from "../../../overleaf/overleafGitReposit
 
 /** Resets the clone to Overleaf's current version, unpushed commits included. */
 export async function discardLocalChangesAction(repository: OverleafGitRepository): Promise<string> {
-  const pendingFiles = await repository.getWorkingTreeStatus();
-  // Unpushed commits count too. A refused push leaves one behind, and discarding it is the
-  // only way that clone can be pushed again without publishing it.
-  const { commitsOnlyOnLocal } = await repository.describeRemoteDivergence();
-  if (pendingFiles.length === 0 && commitsOnlyOnLocal === 0) return "No local changes to discard.";
-
+  const pendingFiles = await repository.getWorkingTreeStatus({ filesInNewFolders: true });
+  // Reset even with nothing to discard: it also opens a clone that a pull cannot move forward.
   const { discardedCommits } = await repository.discardAllLocalChanges();
+  if (pendingFiles.length === 0 && discardedCommits === 0) {
+    return "No local changes to discard. The clone now matches Overleaf.";
+  }
   const parts = [`Discarded local changes to ${pendingFiles.length} file(s)`];
   if (discardedCommits > 0) parts.push(`and ${discardedCommits} unpushed commit(s)`);
   return `${parts.join(" ")}. The clone now matches Overleaf.`;

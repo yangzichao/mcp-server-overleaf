@@ -62,7 +62,7 @@ describe("ensureCloned", () => {
 
   it("does not commit a .DS_Store a co-author would then receive", async () => {
     await repository.ensureCloned();
-    await repository.writeTextFile(".DS_Store", "finder junk");
+    await writeFile(join(repository.repositoryDirectory, ".DS_Store"), "finder junk");
     await repository.writeTextFile("main.tex", "a real edit\n");
 
     await repository.stageAllAndCommit("an edit");

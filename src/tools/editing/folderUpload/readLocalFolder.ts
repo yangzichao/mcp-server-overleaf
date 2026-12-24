@@ -16,7 +16,7 @@ export interface LocalFolderFile {
   readonly size: number;
 }
 
-type SkippedEntryReason = "hidden" | "a symbolic link" | "not a regular file";
+type SkippedEntryReason = "hidden" | "a symbolic link" | "not a regular file" | "ignored by Git";
 
 export interface SkippedLocalEntry {
   readonly relativePath: string;

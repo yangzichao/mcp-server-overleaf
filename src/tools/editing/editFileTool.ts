@@ -69,6 +69,7 @@ export function registerEditFileTool(server: McpServer, context: ToolContext): v
   ) =>
     context.projectRegistry.withRepository(project, async (repository) => {
       await requireSynchronizedWithOverleaf(repository);
+      await repository.requireDistinctNamesOnDisk("Nothing was changed.");
       return textResult(await edit(repository));
     });
 
@@ -143,7 +144,7 @@ export function registerEditFileTool(server: McpServer, context: ToolContext): v
         "write creates the file, with any missing parent directories, or overwrites it entirely with content, exactly as given, as UTF-8, with no trailing newline added; use it for a new file, since for an existing one the other actions cannot drop text you did not mean to rewrite. " +
         "append adds content at the end of an existing file and leaves every line above it untouched: content starts on a new line and is written exactly as given, so end it with a newline to keep one at the end of the file. A missing file is refused, since write is the action that creates one. " +
         "expectedRevision makes any action a guarded edit, refused if the file changed since that read or, for write, no longer exists. " +
-        "path must be relative and stay inside the project; absolute paths, .. escapes and the .git directory are refused. " +
+        "path must be relative and stay inside the project; absolute paths, .. escapes, the .git directory and paths Git ignores are refused. " +
         "Pulls from Overleaf first, then edits only the local clone: review the result with read_project (view changes) and publish it with push_changes. " +
         "If the snippet or the section is not found, or the snippet occurs several times without replaceAll, nothing changes and the reply gives the count or lists the section titles. " +
         "Returns what was replaced, written or appended.",

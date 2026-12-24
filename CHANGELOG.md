@@ -43,6 +43,32 @@
 - Windows line ends are sent as the line ends Overleaf stores. Overleaf threw away a suggestion
   that contained one, and an edit above a comment.
 - The editor tools find `././main.tex` and `sections//intro.tex`, as the file tools do.
+- A write to a path Git ignores is refused and the reply names the rule. The push used to leave the
+  file out without a word. Your own global ignore rules no longer apply to an Overleaf project, and
+  `upload_folder` lists the ignored files it leaves out.
+- In a text-only checkout, a new file with an extension the checkout does not cover, such as
+  `.tikz`, is published.
+- A file that is not UTF-8 is refused by `edit_file` instead of being saved with its accented
+  letters destroyed. An edit keeps the Windows line ends of a file that has them.
+- Two files whose names differ only in case, such as `Figure1.csv` and `figure1.csv`, are both kept
+  on a Mac. Pushing any edit used to overwrite or delete one of them. Now the edit is refused until
+  one is renamed in Overleaf.
+- On a Mac, a file name with an accent stored in its decomposed form is no longer published a second
+  time under the composed one.
+- A push whose connection drops after Overleaf took the commits is reported as pushed, one that
+  nobody can confirm says so, and a diff too large to show no longer makes a finished push look
+  failed.
+- A server stopped in the middle of a pull or of the first clone recovers at the next call, with
+  every local commit kept. It used to ask for the clone to be deleted.
+- Two servers that open one project at the same time no longer both hold its lock after one of them
+  removed an abandoned lock.
+- Settings from your own Git configuration or environment, such as `GIT_DIR`, an external diff
+  tool, `color.ui`, `push.gpgSign` and `clone.defaultRemoteName`, no longer break the server's
+  commands or point them at another repository.
+- `manage_files` with `delete` says when a file was never pushed and no copy is left.
+  `discard_local_changes` counts the files inside new folders, and catches up with Overleaf even
+  when there is nothing to discard.
+- The PDFs that epstopdf makes from EPS figures during a local compile are not published.
 
 ## 0.6.4
 

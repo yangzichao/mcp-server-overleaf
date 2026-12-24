@@ -155,6 +155,21 @@ describe("not inheriting global git settings that would break a commit", () => {
     expect((await git(["log", "--pretty=format:%s"])).stdout.trim()).toBe("signed by nobody");
   });
 
+  it("prints names and diffs plainly, whatever colours and quoting the user has", async () => {
+    await stubHomeWithGlobalGitConfiguration(() => "[color]\n\tui = always\n\tdiff = always\n");
+    await commitOneFile("first");
+    await writeFile(join(workingDirectory, "a.tex"), "y", "utf8");
+    await writeFile(join(workingDirectory, "\u7ed3\u679c.csv"), "1\n", "utf8");
+    expect((await git(["diff"])).stdout).not.toContain("\u001b[");
+    expect((await git(["status", "--porcelain"])).stdout).toContain("?? \u7ed3\u679c.csv");
+  });
+
+  it("lists new files even when the user's status hides them", async () => {
+    await stubHomeWithGlobalGitConfiguration(() => "[status]\n\tshowUntrackedFiles = no\n");
+    await writeFile(join(workingDirectory, "a.tex"), "x", "utf8");
+    expect((await git(["status", "--porcelain"])).stdout).toBe("?? a.tex\n");
+  });
+
   it("commits without running hooks the user configured globally", async () => {
     const homeDirectory = await stubHomeWithGlobalGitConfiguration(
       (home) => `[core]\n\thooksPath = ${join(home, "hooks")}\n`,

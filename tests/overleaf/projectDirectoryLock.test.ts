@@ -74,6 +74,52 @@ describe("breaking a lock nobody holds", () => {
     await expect(withProjectDirectoryLock(lockDirectory, async () => "recovered")).resolves.toBe("recovered");
   });
 
+  it("lets one in at a time when several find the same abandoned lock", async () => {
+    let inside = 0;
+    let mostInside = 0;
+    for (let round = 0; round < 10; round++) {
+      const roundLock = `${lockDirectory}.${round}`;
+      await mkdir(roundLock, { recursive: true });
+      const deadOwner = { processId: 4_194_304, host: hostname(), acquiredAtEpochMs: Date.now() };
+      await writeFile(join(roundLock, "owner.json"), JSON.stringify(deadOwner), "utf8");
+      const contender = () =>
+        withProjectDirectoryLock(roundLock, async () => {
+          inside += 1;
+          mostInside = Math.max(mostInside, inside);
+          await new Promise((done) => setTimeout(done, 5));
+          inside -= 1;
+        });
+      await Promise.all(Array.from({ length: 6 }, contender));
+    }
+    expect(mostInside).toBe(1);
+  });
+
+  it("recovers when the server that was removing an abandoned lock crashed too", async () => {
+    await mkdir(lockDirectory, { recursive: true });
+    const deadOwner = { processId: 4_194_304, host: hostname(), acquiredAtEpochMs: Date.now() };
+    await writeFile(join(lockDirectory, "owner.json"), JSON.stringify(deadOwner), "utf8");
+    await mkdir(`${lockDirectory}.removing`);
+    await execFileAsync("touch", [
+      "-t",
+      formatTouchStamp(new Date(Date.now() - 60 * 60 * 1000)),
+      `${lockDirectory}.removing`,
+    ]);
+    await expect(withProjectDirectoryLock(lockDirectory, async () => "recovered")).resolves.toBe("recovered");
+  });
+
+  it("leaves a lock alone that another server has taken over in the meantime", async () => {
+    const newOwner = {
+      processId: process.pid,
+      host: hostname(),
+      acquiredAtEpochMs: Date.now(),
+      holderId: "another server",
+    };
+    await withProjectDirectoryLock(lockDirectory, () =>
+      writeFile(join(lockDirectory, "owner.json"), JSON.stringify(newOwner), "utf8"),
+    );
+    expect(JSON.parse(await readFile(join(lockDirectory, "owner.json"), "utf8"))).toEqual(newOwner);
+  });
+
   it("waits for a live holder instead of stealing the lock", async () => {
     await mkdir(lockDirectory, { recursive: true });
     const liveOwner = { processId: process.pid, host: hostname(), acquiredAtEpochMs: Date.now() };
