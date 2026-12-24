@@ -52,6 +52,21 @@ describe("buildReplacementOperations", () => {
     });
   }
 
+  it("leaves the unchanged part of the snippet alone, so comments and suggestions in it survive", () => {
+    const text = "Our new method beats the strong baseline.";
+    expect(
+      buildReplacementOperations(text, text, "Our new method beats the strong baseline by 3%.", false),
+    ).toEqual({ status: "replaced", occurrenceCount: 1, operations: [{ p: 40, i: " by 3%" }] });
+  });
+
+  it("sends nothing when the replacement is the same text", () => {
+    expect(buildReplacementOperations("a b a", "a", "a", true)).toEqual({
+      status: "replaced",
+      occurrenceCount: 2,
+      operations: [],
+    });
+  });
+
   it("sends a deletion alone when the replacement is empty", () => {
     const built = buildReplacementOperations("a b c", " b", "", false);
     expect(built).toEqual({ status: "replaced", occurrenceCount: 1, operations: [{ p: 1, d: " b" }] });

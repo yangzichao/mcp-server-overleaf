@@ -141,6 +141,10 @@ describeFeature(feature, ({ Background, Scenario, ScenarioOutline, AfterEachScen
   Background(() => {});
 
   Scenario("A suggestion arrives in the review panel at once", () => {});
+
+  Scenario("Only the words that change are suggested, so comments on the rest stay", () => {});
+
+  Scenario("A replacement that changes nothing suggests nothing", () => {});
   Scenario("The Git bridge keeps the text nobody has accepted yet", () => {});
   Scenario("An empty replacement suggests a deletion and nothing more", () => {});
   Scenario("A document nobody has touched has nothing to review", () => {});

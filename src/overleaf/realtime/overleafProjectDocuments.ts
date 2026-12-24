@@ -1,3 +1,4 @@
+import { normaliseTreePath } from "./overleafTreeEntities.js";
 /**
  * The project tree Overleaf pushes on connection, reduced to what this server needs: a path
  * and an id for every editable document, uploaded file and folder.
@@ -127,9 +128,9 @@ export function findDocument(
   tree: OverleafProjectTree,
   pathOrDocumentId: string,
 ): OverleafDocumentEntry | undefined {
-  const normalised = pathOrDocumentId.replace(/^\.?\//, "");
+  const path = normaliseTreePath(pathOrDocumentId);
   return (
-    tree.documents.find((document) => document.path === normalised) ??
+    tree.documents.find((document) => document.path === path) ??
     tree.documents.find((document) => document.documentId === pathOrDocumentId)
   );
 }

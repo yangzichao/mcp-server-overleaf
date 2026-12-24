@@ -7,6 +7,11 @@ import {
   encodeSocketIoEvent,
 } from "../../src/overleaf/realtime/socketIoZeroNineProtocol.js";
 import { FakeOverleafWeb } from "./fakeOverleafWeb.js";
+import {
+  type FakeUpdateInterruption,
+  sendUpdateError,
+  transformPastInsertion,
+} from "./fakeRealtime/fakeUpdateInterruptions.js";
 import { FakeProjectSharing } from "./fakeWebRoutes/fakeProjectSharing.js";
 import { FakeProjectTree } from "./fakeWebRoutes/fakeProjectTree.js";
 
@@ -89,11 +94,14 @@ export class FakeOverleafRealtime {
   readonly sharing = new FakeProjectSharing();
   /** Set by a test to make the next `applyOtUpdate` fail the way Overleaf does. */
   rejectNextUpdateWith: string | undefined;
+  /** Set by a test to make something else happen while the next `applyOtUpdate` is under way. */
+  interruptNextUpdateWith: FakeUpdateInterruption | undefined;
   /** Set by a test to refuse every join with this `connectionRejected` message, such as "retry". */
   rejectJoinsWith: string | undefined;
   /** Documents stored in the newer history-OT format, which `joinDoc` refuses to old clients. */
   readonly historyOtDocumentIds = new Set<string>();
   readonly userId = "6500000000000000000000aa";
+  readonly collaboratorId = "6500000000000000000000bb";
   /** Folders and uploaded files; documents stay in `documents`, addressed by their path. */
   readonly tree: FakeProjectTree;
   /** What `ProjectEditorHandler` reports and the settings route changes. */
@@ -219,7 +227,7 @@ export class FakeOverleafRealtime {
 
   /** A suggestion a collaborator left, applied exactly as if their editor had sent it. */
   collaboratorSuggests(documentId: string, operations: unknown[], idSeed = "c0ffee0000000000aa"): void {
-    this.applyOperations(this.requireDocument(documentId), operations, idSeed, "6500000000000000000000bb");
+    this.applyOperations(this.requireDocument(documentId), operations, idSeed, this.collaboratorId);
   }
 
   private requireDocument(documentId: string): FakeDocument {
@@ -391,8 +399,40 @@ export class FakeOverleafRealtime {
       this.sendAcknowledgement(webSocket, acknowledgementId, [{ message: permissionFailure }]);
       return;
     }
+    const interruption = this.interruptNextUpdateWith;
+    this.interruptNextUpdateWith = undefined;
+    if (interruption?.kind === "document-fails-before-the-answer") {
+      sendUpdateError(webSocket, interruption.error);
+      return;
+    }
     this.sendAcknowledgement(webSocket, acknowledgementId, [null]);
-    this.applyOperations(document, update.op, idSeed);
+    let operations: unknown[] = update.op;
+    if (interruption?.kind === "collaborator-types-first") {
+      const typed = { p: interruption.position, i: interruption.text };
+      this.applyOperations(document, [typed], undefined, this.collaboratorId);
+      webSocket.send(
+        encodeSocketIoEvent("otUpdateApplied", [
+          { v: document.version - 1, doc: document.documentId, op: [typed] },
+        ]),
+      );
+      if (interruption.thenFailsWith !== undefined) {
+        sendUpdateError(webSocket, interruption.thenFailsWith);
+        return;
+      }
+      operations = transformPastInsertion(operations, typed);
+    }
+    if (interruption?.kind === "applied-then-thrown-away") {
+      webSocket.send(
+        encodeSocketIoEvent("otUpdateApplied", [{ v: document.version, doc: document.documentId }]),
+      );
+      if (interruption.error !== undefined) sendUpdateError(webSocket, interruption.error);
+      return;
+    }
+    this.applyOperations(document, operations, idSeed);
+    if (interruption?.kind === "connection-lost-after-the-answer") {
+      webSocket.terminate();
+      return;
+    }
     webSocket.send(
       encodeSocketIoEvent("otUpdateApplied", [{ v: document.version - 1, doc: document.documentId }]),
     );

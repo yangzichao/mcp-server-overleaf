@@ -1,23 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { requireEditorSafeText } from "../../../src/overleaf/realtime/editorSafeText.js";
+import { toEditorSafeText } from "../../../src/overleaf/realtime/editorSafeText.js";
 
-describe("requireEditorSafeText", () => {
+describe("toEditorSafeText", () => {
   it("accepts text in the Basic Multilingual Plane, Chinese, accents and LaTeX included", () => {
-    expect(() =>
-      requireEditorSafeText("中文 ünïcode $$x$$ \\mathbb{A} — “quoted”", "replaceWith"),
-    ).not.toThrow();
+    expect(() => toEditorSafeText("中文 ünïcode $$x$$ \\mathbb{A} — “quoted”", "replaceWith")).not.toThrow();
   });
 
   it("refuses an emoji, naming it and its code point", () => {
-    expect(() => requireEditorSafeText("done 😀", "replaceWith")).toThrow(/"😀" \(U\+1F600\)/);
+    expect(() => toEditorSafeText("done 😀", "replaceWith")).toThrow(/"😀" \(U\+1F600\)/);
   });
 
   it("refuses a mathematical alphanumeric and suggests the LaTeX command", () => {
-    expect(() => requireEditorSafeText("𝔸", "replaceWith")).toThrow(/\\mathbb\{A\}/);
+    expect(() => toEditorSafeText("𝔸", "replaceWith")).toThrow(/\\mathbb\{A\}/);
+  });
+
+  it("turns every kind of line end into the one Overleaf stores", () => {
+    expect(toEditorSafeText("one\r\ntwo\rthree\nfour", "content")).toBe("one\ntwo\nthree\nfour");
   });
 
   it("refuses a NUL", () => {
-    expect(() => requireEditorSafeText("a\0b", "replaceWith")).toThrow(/contains NUL/);
+    expect(() => toEditorSafeText("a\0b", "replaceWith")).toThrow(/contains NUL/);
   });
 });

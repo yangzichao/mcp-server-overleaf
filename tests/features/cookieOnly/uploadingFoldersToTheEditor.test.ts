@@ -64,6 +64,10 @@ describeFeature(feature, ({ Background, Scenario, ScenarioOutline, AfterEachScen
       scenario.world.editor.tree.uploadsLeftBeforeFull = 1;
     });
 
+    Given("the answer to the next upload is lost on its way back", () => {
+      scenario.world.editor.tree.losesNextUploadAnswer = true;
+    });
+
     When("I upload the folder {string} into {string}", async (_context, folder: string, path: string) => {
       await scenario.world.callTool("manage_files", {
         action: "upload_folder",
@@ -116,5 +120,6 @@ describeFeature(feature, ({ Background, Scenario, ScenarioOutline, AfterEachScen
   Scenario("A document already in Overleaf takes the new text", () => {});
   Scenario("A document where a folder would go stops the upload before anything is sent", () => {});
   Scenario("A project that fills up halfway keeps what was sent, and the reply lists it", () => {});
+  Scenario("An upload whose answer is lost is not reported as missing", () => {});
   ScenarioOutline("Only an account that may edit can upload a folder", () => {});
 });

@@ -1,6 +1,7 @@
 import type { OverleafProjectTree } from "../../../overleaf/realtime/overleafProjectDocuments.js";
 import { findTreeEntity, parentPathOf } from "../../../overleaf/realtime/overleafTreeEntities.js";
 import { uploadProjectFile } from "../../../overleaf/web/files/projectFileUpload.js";
+import { mayHaveActedOnRequest } from "../../../overleaf/web/overleafWebErrors.js";
 import {
   type CopiedFile,
   describeCopiedFileCount,
@@ -53,10 +54,15 @@ function describeStoppedUpload(
   failed: FolderUploadTarget,
   error: unknown,
 ): string {
-  const reason = error instanceof Error ? error.message : String(error);
-  if (copied.length === 0) return `${failed.projectPath} was not uploaded: ${reason} Nothing was changed.`;
+  const message = error instanceof Error ? error.message : String(error);
+  const reason = /[.!?]$/.test(message) ? message : `${message}.`;
+  const uncertain = mayHaveActedOnRequest(error);
+  const failure = uncertain
+    ? `Overleaf did not confirm the upload of ${failed.projectPath}, so it may be there all the same: ${reason} Uploading the folder again is safe, because it replaces what is at each path.`
+    : `${failed.projectPath} was not uploaded: ${reason}`;
+  if (copied.length === 0) return uncertain ? failure : `${failure} Nothing was changed.`;
   return [
-    `Uploaded ${describeCopiedFileCount(copied)}, then ${failed.projectPath} was not uploaded: ${reason}`,
+    `Uploaded ${describeCopiedFileCount(copied)}, then ${failure}`,
     ...describeCopiedFiles(copied),
     `${EDITOR_CHANGE_IS_LIVE} manage_files (action delete) takes them out again.`,
   ].join("\n");

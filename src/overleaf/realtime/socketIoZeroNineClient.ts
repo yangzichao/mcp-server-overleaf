@@ -43,6 +43,9 @@ export class RealtimeCallError extends Error {
   }
 }
 
+/** No answer arrived in time, so whether Overleaf acted on the call is unknown. */
+export class RealtimeAnswerTimeoutError extends RealtimeCallError {}
+
 export interface SocketIoConnectionOptions {
   /** Origin of the Overleaf instance, for example `https://www.overleaf.com`. */
   readonly baseUrl: string;
@@ -97,6 +100,7 @@ export class SocketIoZeroNineClient {
    * handed to the first listener that asks for it.
    */
   private readonly unclaimedEvents = new Map<string, Array<readonly unknown[]>>();
+  private readonly closeListeners = new Set<(reason: Error) => void>();
   private nextAcknowledgementId = 0;
   private closeReason: Error | undefined;
 
@@ -105,9 +109,7 @@ export class SocketIoZeroNineClient {
     this.callTimeoutMs = callTimeoutMs;
     socket.addEventListener("message", (event) => this.receiveFrame(String(event.data)));
     socket.addEventListener("close", () => {
-      this.failEveryPendingCall(
-        this.closeReason ?? new RealtimeConnectionError("The Overleaf real-time connection closed."),
-      );
+      this.endConnection(new RealtimeConnectionError("The Overleaf real-time connection closed."));
     });
   }
 
@@ -149,7 +151,7 @@ export class SocketIoZeroNineClient {
       const settle = (error?: Error) => {
         clearTimeout(timer);
         this.socket.removeEventListener("error", onError);
-        this.socket.removeEventListener("close", onClose);
+        this.offClosed(settle);
         this.eventListeners.delete(CONNECT_SENTINEL);
         if (error) {
           this.closeReason ??= error;
@@ -165,13 +167,8 @@ export class SocketIoZeroNineClient {
       };
       const onError = () =>
         settle(new RealtimeConnectionError("Could not open the Overleaf real-time socket."));
-      const onClose = () =>
-        settle(
-          this.closeReason ??
-            new RealtimeConnectionError("Overleaf closed the real-time socket during connection."),
-        );
       this.socket.addEventListener("error", onError);
-      this.socket.addEventListener("close", onClose);
+      this.onClosed(settle);
       this.onEvent(CONNECT_SENTINEL, () => settle());
     });
   }
@@ -187,7 +184,7 @@ export class SocketIoZeroNineClient {
     return new Promise<readonly unknown[]>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pendingCalls.delete(acknowledgementId);
-        reject(new RealtimeCallError(`Overleaf did not answer ${name} in time.`, name));
+        reject(new RealtimeAnswerTimeoutError(`Overleaf did not answer ${name} in time.`, name));
       }, this.callTimeoutMs);
       this.pendingCalls.set(acknowledgementId, { name, resolve, reject, timer });
       this.sendFrame(encodeSocketIoEvent(name, args, acknowledgementId));
@@ -217,15 +214,33 @@ export class SocketIoZeroNineClient {
     if (position >= 0) listeners.splice(position, 1);
   }
 
+  /** Told once why the connection ended, or straight away when it already has. */
+  onClosed(listener: (reason: Error) => void): void {
+    if (this.closeReason) listener(this.closeReason);
+    else this.closeListeners.add(listener);
+  }
+
+  offClosed(listener: (reason: Error) => void): void {
+    this.closeListeners.delete(listener);
+  }
+
   close(): void {
-    this.closeReason ??= new RealtimeConnectionError("The Overleaf real-time connection was closed.");
+    this.endConnection(new RealtimeConnectionError("The Overleaf real-time connection was closed."));
     try {
       if (this.socket.readyState === WebSocket.OPEN) this.sendFrame(encodeSocketIoDisconnect());
       this.socket.close();
     } catch {
       // A socket that is already gone needs no further closing.
     }
+  }
+
+  /** The first reason given is the one everyone waiting on this connection hears. */
+  private endConnection(reason: Error): void {
+    this.closeReason ??= reason;
     this.failEveryPendingCall(this.closeReason);
+    const listeners = [...this.closeListeners];
+    this.closeListeners.clear();
+    for (const listener of listeners) listener(this.closeReason);
   }
 
   private sendFrame(frame: string): void {
@@ -249,15 +264,15 @@ export class SocketIoZeroNineClient {
           this.deliverEvent(packet.name, packet.args);
           break;
         case "error":
-          this.closeReason = new RealtimeConnectionError(
-            `Overleaf rejected the real-time connection: ${packet.reason || "unspecified"}.`,
-            packet.reason === "unauthorized" ? "Copy a fresh Overleaf session cookie." : undefined,
+          this.endConnection(
+            new RealtimeConnectionError(
+              `Overleaf rejected the real-time connection: ${packet.reason || "unspecified"}.`,
+              packet.reason === "unauthorized" ? "Copy a fresh Overleaf session cookie." : undefined,
+            ),
           );
-          this.failEveryPendingCall(this.closeReason);
           break;
         case "disconnect":
-          this.closeReason ??= new RealtimeConnectionError("Overleaf closed the real-time connection.");
-          this.failEveryPendingCall(this.closeReason);
+          this.endConnection(new RealtimeConnectionError("Overleaf closed the real-time connection."));
           break;
         default:
           break;

@@ -40,6 +40,14 @@ Feature: Without Git integration, a folder from this computer goes into Overleaf
     And the reply is an error
     And Overleaf holds the plot byte for byte at "parts/chapter/figures/plot.png"
 
+  Scenario: An upload whose answer is lost is not reported as missing
+    Given the answer to the next upload is lost on its way back
+    When I upload the folder "chapter" into "parts/chapter"
+    Then the reply says "Overleaf did not confirm the upload of parts/chapter/figures/plot.png, so it may be there all the same"
+    And the reply says "Uploading the folder again is safe"
+    And the reply is an error
+    And Overleaf holds the plot byte for byte at "parts/chapter/figures/plot.png"
+
   Scenario Outline: Only an account that may edit can upload a folder
     Given my access to the project is "<access>"
     When I upload the folder "chapter" into "parts/chapter"

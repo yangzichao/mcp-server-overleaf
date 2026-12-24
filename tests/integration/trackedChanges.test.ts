@@ -314,6 +314,7 @@ describe("finding a document by path", () => {
     try {
       expect(findDocument(session.project, "sections/introduction.tex")?.documentId).toBe(documentId);
       expect(findDocument(session.project, "/sections/introduction.tex")?.documentId).toBe(documentId);
+      expect(findDocument(session.project, "././sections//introduction.tex")?.documentId).toBe(documentId);
       expect(findDocument(session.project, documentId)?.documentId).toBe(documentId);
       expect(findDocument(session.project, "missing.tex")).toBeUndefined();
     } finally {

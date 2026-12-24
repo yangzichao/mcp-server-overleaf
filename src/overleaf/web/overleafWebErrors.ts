@@ -23,6 +23,14 @@ export class OverleafWebRequestError extends Error {
   }
 }
 
+/**
+ * No answer, or a server failure, came back for a request that had been sent, so Overleaf may
+ * have done what it asked. A refusal (4xx) or an error raised before sending means it did not.
+ */
+export function mayHaveActedOnRequest(error: unknown): boolean {
+  return error instanceof OverleafWebRequestError && (error.status === undefined || error.status >= 500);
+}
+
 /** A download stopped because the file is larger than the caller allows; nothing more was read. */
 export class DownloadTooLargeError extends OverleafWebRequestError {}
 

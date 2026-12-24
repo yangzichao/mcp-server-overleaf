@@ -3,8 +3,8 @@ import { type ToolContext, type ToolTextResult, textResult } from "../../toolCon
 import { requireOverleafWebClient } from "../../web/requireOverleafWebClient.js";
 import { requireEditCapableProject, withReviewSession } from "../openReviewSession.js";
 import {
-  confirmChangesGone,
   describeDecidedChanges,
+  requireChangesGone,
   selectTrackedChanges,
   type TrackedChangeSelection,
 } from "./selectTrackedChanges.js";
@@ -25,7 +25,8 @@ export function acceptTrackedChangesAction(
       selected.document.documentId,
       selected.changes.map((change) => change.changeId),
     );
-    await confirmChangesGone(session, selected);
-    return textResult(describeDecidedChanges("Accepted", selected));
+    const after = await session.joinDocument(selected.document.documentId);
+    requireChangesGone(after, selected);
+    return textResult(describeDecidedChanges("Accepted", selected, after));
   });
 }

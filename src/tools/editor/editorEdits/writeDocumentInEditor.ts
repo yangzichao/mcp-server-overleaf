@@ -1,4 +1,4 @@
-import { requireEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
+import { toEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
 import { findTreeEntity } from "../../../overleaf/realtime/overleafTreeEntities.js";
 import { createEditorDocument } from "../../fileTree/createEditorDocument.js";
 import { describeEntityType } from "../../fileTree/describeTreeEntity.js";
@@ -30,7 +30,7 @@ export async function writeDocumentInEditor(
   context: ToolContext,
   edit: EditorWholeFileWrite,
 ): Promise<ToolTextResult> {
-  requireEditorSafeText(edit.content, "content");
+  const content = toEditorSafeText(edit.content, "content");
   const path = requireTreePath(edit.path, "path");
   const outcome = await withReviewSession(context, edit.project, async (session): Promise<WriteOutcome> => {
     const entity = findTreeEntity(session.project, path);
@@ -43,7 +43,7 @@ export async function writeDocumentInEditor(
     requireEditorWriteAccess(session);
     if (entity) {
       const joined = await session.joinDocument(entity.id);
-      return { kind: "overwritten", changed: await sendTextChange(session, joined, edit.content) };
+      return { kind: "overwritten", changed: await sendTextChange(session, joined, content) };
     }
     const created = await createEditorDocument(requireOverleafWebClient(context), session.project, path);
     return { kind: "created", createdFolders: created.createdFolders };
@@ -59,12 +59,12 @@ export async function writeDocumentInEditor(
   try {
     await withReviewSession(context, edit.project, async (session) => {
       const joined = await session.joinDocument(requireDocument(session, path).documentId);
-      await sendTextChange(session, joined, edit.content);
+      await sendTextChange(session, joined, content);
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Created ${path} in Overleaf, but writing its content failed, so the document is empty there now: ${reason} Call edit_file (action write) again to fill it.`,
+      `Created ${path} in Overleaf, but its content was not confirmed, so the document may be empty there: ${reason} Call edit_file (action write) again with the same content; it sends only what is missing.`,
     );
   }
   const folders = outcome.createdFolders;

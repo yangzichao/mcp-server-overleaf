@@ -54,6 +54,8 @@ export class FakeProjectTree {
   ]);
   /** Uploads still accepted before the fake answers as Overleaf does for a project at its file limit. */
   uploadsLeftBeforeFull: number | undefined;
+  /** The next upload is stored, but a proxy answers 502 in place of the reply. */
+  losesNextUploadAnswer = false;
   private nextEntityNumber = 0;
 
   constructor(private readonly documents: FakeTreeDocuments) {}

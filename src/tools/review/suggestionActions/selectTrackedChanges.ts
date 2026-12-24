@@ -1,5 +1,8 @@
 import type { OverleafDocumentEntry } from "../../../overleaf/realtime/overleafProjectDocuments.js";
-import type { OverleafRealtimeSession } from "../../../overleaf/realtime/overleafRealtimeSession.js";
+import type {
+  JoinedDocument,
+  OverleafRealtimeSession,
+} from "../../../overleaf/realtime/overleafRealtimeSession.js";
 import {
   describeLineForPosition,
   type TrackedChange,
@@ -53,13 +56,22 @@ export async function selectTrackedChanges(
   return { document, lines: joined.lines, version: joined.version, changes };
 }
 
-export async function confirmChangesGone(
-  session: OverleafRealtimeSession,
-  selected: SelectedChanges,
-): Promise<void> {
-  const after = await session.joinDocument(selected.document.documentId);
-  const decidedIds = new Set(selected.changes.map((change) => change.changeId));
-  const remaining = after.ranges.changes.filter((change) => decidedIds.has(change.changeId));
+/**
+ * The decided suggestions that are still there. ranges-tracker joins neighbouring suggestions
+ * under one of their ids, so another suggestion can carry the id of a decided one afterwards;
+ * its kind or its text then differs.
+ */
+export function findUndecidedChanges(after: JoinedDocument, selected: SelectedChanges): TrackedChange[] {
+  return after.ranges.changes.filter((change) =>
+    selected.changes.some(
+      (decided) =>
+        decided.changeId === change.changeId && decided.kind === change.kind && decided.text === change.text,
+    ),
+  );
+}
+
+export function requireChangesGone(after: JoinedDocument, selected: SelectedChanges): void {
+  const remaining = findUndecidedChanges(after, selected);
   if (remaining.length > 0) {
     throw new Error(
       `Overleaf acknowledged the request, but ${remaining.length} of the suggestions are still pending in ${selected.document.path}: ${remaining.map((change) => change.changeId).join(", ")}. Check the review panel before retrying.`,
@@ -67,15 +79,31 @@ export async function confirmChangesGone(
   }
 }
 
-export function describeDecidedChanges(verb: string, selected: SelectedChanges): string {
-  const lines = selected.changes.map((change) => {
-    const line = describeLineForPosition(selected.lines, change.position);
-    const kind = change.kind === "insertion" ? "insert" : "delete";
-    const text = change.text.replace(/\n/g, "\\n");
-    return `- [${change.changeId}] line ${line}: ${kind} "${text.length > 200 ? `${text.slice(0, 200)}…` : text}"`;
-  });
+function describeChange(change: TrackedChange, lines: readonly string[]): string {
+  const line = describeLineForPosition(lines, change.position);
+  const kind = change.kind === "insertion" ? "insert" : "delete";
+  const text = change.text.replace(/\n/g, "\\n");
+  return `- [${change.changeId}] line ${line}: ${kind} "${text.length > 200 ? `${text.slice(0, 200)}…` : text}"`;
+}
+
+export function describeDecidedChanges(
+  verb: string,
+  selected: SelectedChanges,
+  after: JoinedDocument,
+): string {
   const count = selected.changes.length;
+  const decidedIds = new Set(selected.changes.map((change) => change.changeId));
+  const othersUnderADecidedId = after.ranges.changes.filter((change) => decidedIds.has(change.changeId));
   return truncateForModel(
-    `${verb} ${count} suggestion${count === 1 ? "" : "s"} in ${selected.document.path}:\n${lines.join("\n")}`,
+    [
+      `${verb} ${count} suggestion${count === 1 ? "" : "s"} in ${selected.document.path}:`,
+      ...selected.changes.map((change) => describeChange(change, selected.lines)),
+      ...(othersUnderADecidedId.length > 0
+        ? [
+            "Overleaf keeps a neighbouring suggestion under the same id. It is still pending and was not decided:",
+            ...othersUnderADecidedId.map((change) => describeChange(change, after.lines)),
+          ]
+        : []),
+    ].join("\n"),
   );
 }

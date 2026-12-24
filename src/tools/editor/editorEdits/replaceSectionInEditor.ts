@@ -1,5 +1,5 @@
 import { replaceSectionText } from "../../../latex/parseLatexSections.js";
-import { requireEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
+import { toEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
 import { requireSectionByTitle } from "../../reading/readSectionByTitle.js";
 import { requireDocument, withReviewSession } from "../../review/openReviewSession.js";
 import { type ToolContext, type ToolTextResult, textResult } from "../../toolContext.js";
@@ -22,7 +22,7 @@ export function replaceSectionInEditor(
   context: ToolContext,
   edit: EditorSectionReplacement,
 ): Promise<ToolTextResult> {
-  requireEditorSafeText(edit.content, "content");
+  const content = toEditorSafeText(edit.content, "content");
   return withReviewSession(context, edit.project, async (session) => {
     const document = requireDocument(session, edit.path);
     const joined = await session.joinDocument(document.documentId);
@@ -30,7 +30,7 @@ export function replaceSectionInEditor(
     const section = requireSectionByTitle(document.path, text, edit.sectionTitle);
     requireEditorWriteAccess(session);
     const heading = `\\${section.level}{${section.title}} (lines ${section.startLine}-${section.endLine})`;
-    if (!(await sendTextChange(session, joined, replaceSectionText(text, section, edit.content)))) {
+    if (!(await sendTextChange(session, joined, replaceSectionText(text, section, content)))) {
       return textResult(
         `${heading} in ${document.path} already reads exactly like content. Nothing was changed.`,
       );

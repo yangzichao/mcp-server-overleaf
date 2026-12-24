@@ -9,11 +9,21 @@ Feature: A suggested edit waits in the review panel for a co-author to decide
     Given I am signed in to Overleaf with a paper whose third line reads "Hello world."
 
   Scenario: A suggestion arrives in the review panel at once
-    When I suggest replacing "Hello world." with "Hello, brave new world."
+    When I suggest replacing "Hello world." with "Good morning everyone!"
     Then the reply says the suggestion is waiting in the review panel
     And the review panel lists 2 tracked changes in "main.tex"
     And the review panel shows a suggested deletion of "Hello world." on line 3
-    And the review panel shows a suggested insertion of "Hello, brave new world." on line 3
+    And the review panel shows a suggested insertion of "Good morning everyone!" on line 3
+
+  Scenario: Only the words that change are suggested, so comments on the rest stay
+    When I suggest replacing "Hello world." with "Hello, brave new world."
+    Then the review panel lists 1 tracked change in "main.tex"
+    And the review panel shows a suggested insertion of ", brave new" on line 3
+
+  Scenario: A replacement that changes nothing suggests nothing
+    When I suggest replacing "Hello world." with "Hello world."
+    Then the reply says "replaceWith is the same text as findText, so there is nothing to suggest."
+    And Overleaf holds 0 tracked changes in "main.tex"
 
   Scenario: The Git bridge keeps the text nobody has accepted yet
     When I suggest replacing "Hello world." with "Hello, brave new world."

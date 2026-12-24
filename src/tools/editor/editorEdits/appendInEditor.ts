@@ -1,4 +1,4 @@
-import { requireEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
+import { toEditorSafeText } from "../../../overleaf/realtime/editorSafeText.js";
 import { findTreeEntity } from "../../../overleaf/realtime/overleafTreeEntities.js";
 import {
   appendOnNewLine,
@@ -20,7 +20,7 @@ export interface EditorAppend {
 
 /** Adds content after a document's last line, as one insertion at its end. */
 export function appendInEditor(context: ToolContext, edit: EditorAppend): Promise<ToolTextResult> {
-  requireEditorSafeText(edit.content, "content");
+  const content = toEditorSafeText(edit.content, "content");
   return withReviewSession(context, edit.project, async (session) => {
     const entity = findTreeEntity(session.project, edit.path);
     if (!entity) throw new Error(describeMissingAppendTarget(edit.path));
@@ -30,13 +30,12 @@ export function appendInEditor(context: ToolContext, edit: EditorAppend): Promis
       );
     }
     const document = requireDocument(session, entity.path);
-    if (edit.content === "")
-      return textResult(`content is empty, so nothing was appended to ${document.path}.`);
+    if (content === "") return textResult(`content is empty, so nothing was appended to ${document.path}.`);
     requireEditorWriteAccess(session);
     const joined = await session.joinDocument(document.documentId);
-    await sendTextChange(session, joined, appendOnNewLine(joined.lines.join("\n"), edit.content));
+    await sendTextChange(session, joined, appendOnNewLine(joined.lines.join("\n"), content));
     return textResult(
-      `Appended ${describeAppendedLines(edit.content)} to the end of ${document.path}. ${EDITOR_CHANGE_IS_LIVE}`,
+      `Appended ${describeAppendedLines(content)} to the end of ${document.path}. ${EDITOR_CHANGE_IS_LIVE}`,
     );
   });
 }

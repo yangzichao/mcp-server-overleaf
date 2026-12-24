@@ -1,5 +1,11 @@
 import { randomBytes } from "node:crypto";
 
+import { SubmittedUpdateWatch } from "./documentUpdates/submittedUpdateWatch.js";
+import {
+  describeReportedUpdateError,
+  describeUnconfirmedUpdate,
+  describeUpdateNotKept,
+} from "./documentUpdates/updateFailures.js";
 import { type OverleafProjectDetails, readProjectDetails } from "./overleafProjectDetails.js";
 import { type OverleafProjectTree, readProjectTree } from "./overleafProjectDocuments.js";
 import {
@@ -48,7 +54,6 @@ export type DocumentOperation =
   | { readonly p: number; readonly c: string; readonly t: string };
 
 const PROJECT_JOIN_TIMEOUT_MS = 30_000;
-const UPDATE_APPLIED_TIMEOUT_MS = 30_000;
 
 /**
  * `joinDoc` always escapes the document text, whatever the client asked for: the real-time
@@ -124,64 +129,47 @@ export class OverleafRealtimeSession {
   }
 
   /**
-   * Sends operations and waits for Overleaf to say it applied them, not merely that it queued
-   * them. The acknowledgement of `applyOtUpdate` means the update reached the queue; the
-   * `otUpdateApplied` event is what says the paper actually changed.
+   * Sends operations and answers with the document as Overleaf holds it afterwards.
+   *
+   * Three things have to happen before the paper has really changed. The acknowledgement of
+   * `applyOtUpdate` only means the update reached the queue. `otUpdateApplied` means document-updater
+   * applied it, but it is sent before the checks on the document's size and its ranges
+   * (`ShareJsUpdateManager`, then `RangesManager`), and an update that fails them is thrown away.
+   * Joining the document again waits for document-updater to finish with it, and its version says
+   * whether the update was kept.
    */
   async applyOperations(
     documentId: string,
     version: number,
     operations: readonly DocumentOperation[],
     trackedChangeIdSeed?: string,
-  ): Promise<number> {
-    if (operations.length === 0) return version;
+  ): Promise<JoinedDocument> {
     if (!this.joinedDocumentIds.has(documentId)) {
       throw new RealtimeCallError(
         "This document has not been opened in this session, so Overleaf will not accept an update for it.",
         "applyOtUpdate",
       );
     }
+    if (operations.length === 0) return this.joinDocument(documentId);
     const update: Record<string, unknown> = { doc: documentId, op: operations, v: version };
     if (trackedChangeIdSeed) update.meta = { tc: trackedChangeIdSeed };
 
-    const applied = this.waitForUpdateApplied(documentId, version);
-    await this.client.callRemote("applyOtUpdate", [documentId, update]);
-    return await applied;
-  }
-
-  private waitForUpdateApplied(documentId: string, submittedVersion: number): Promise<number> {
-    return new Promise((resolve, reject) => {
-      const stopListening = () => {
-        clearTimeout(timer);
-        this.client.offEvent("otUpdateApplied", onApplied);
-        this.client.offEvent("otUpdateError", onFailed);
-      };
-      const onApplied = (args: readonly unknown[]) => {
-        const update = args[0];
-        if (!update || typeof update !== "object") return;
-        const candidate = update as { doc?: unknown; v?: unknown };
-        if (candidate.doc !== documentId) return;
-        if (typeof candidate.v !== "number" || candidate.v < submittedVersion) return;
-        stopListening();
-        resolve(candidate.v + 1);
-      };
-      const onFailed = (args: readonly unknown[]) => {
-        stopListening();
-        const message = typeof args[0] === "string" ? args[0] : "Overleaf rejected the update.";
-        reject(new RealtimeCallError(message, "applyOtUpdate"));
-      };
-      const timer = setTimeout(() => {
-        stopListening();
-        reject(
-          new RealtimeCallError(
-            "Overleaf accepted the update but never confirmed it was applied.",
-            "applyOtUpdate",
-          ),
-        );
-      }, UPDATE_APPLIED_TIMEOUT_MS);
-      this.client.onEvent("otUpdateApplied", onApplied);
-      this.client.onEvent("otUpdateError", onFailed);
-    });
+    const watch = new SubmittedUpdateWatch(this.client, documentId, version);
+    try {
+      const [appliedAtVersion] = await Promise.all([
+        watch.appliedAtVersion,
+        this.client.callRemote("applyOtUpdate", [documentId, update]),
+      ]);
+      const stored = await this.joinDocument(documentId);
+      if (watch.reportedError === undefined && stored.version > appliedAtVersion) return stored;
+    } catch (error) {
+      if (watch.reportedError === undefined) throw describeUnconfirmedUpdate(error);
+    } finally {
+      watch.stop();
+    }
+    throw watch.reportedError === undefined
+      ? describeUpdateNotKept()
+      : describeReportedUpdateError(watch.reportedError);
   }
 
   close(): void {
@@ -272,6 +260,10 @@ function waitForProjectJoin(client: SocketIoZeroNineClient, timeoutMs: number): 
         permissionsLevel: typeof body.permissionsLevel === "string" ? body.permissionsLevel : "unknown",
         details: readProjectDetails(body.project),
       });
+    });
+    client.onClosed((reason) => {
+      clearTimeout(timer);
+      reject(reason);
     });
   });
 }
