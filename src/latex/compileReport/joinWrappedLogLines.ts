@@ -2,7 +2,8 @@
 const LONGEST_LOG_LINE = 79;
 
 /** What starts a line of its own, so it is never the rest of the line before. */
-const STARTS_A_MESSAGE = /^(?:! |LaTeX |Package |Class |Overfull |Underfull |Missing character|Warning--|$)/;
+const STARTS_A_MESSAGE =
+  /^(?:! |\.\/|LaTeX |Package |Class |Overfull |Underfull |Missing character|Warning--|$)/;
 
 /** pdfTeX counts bytes, XeTeX and LuaTeX characters. */
 function mayBeBrokenOff(line: string): boolean {

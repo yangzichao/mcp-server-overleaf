@@ -54,9 +54,9 @@ describe("collectLatexDiagnostics", () => {
 
   it("does not join a message to a line that happens to be 79 characters long", () => {
     const fullLine = "x".repeat(79);
-    expect(collectLatexDiagnostics(`${fullLine}\n! Emergency stop.`).errorLines).toEqual([
-      "! Emergency stop.",
-    ]);
+    for (const error of ["! Emergency stop.", "./main.tex:2: Undefined control sequence."]) {
+      expect(collectLatexDiagnostics(`${fullLine}\n${error}`).errorLines).toEqual([error]);
+    }
   });
 
   it("does not take the port of a link for a line number", () => {
