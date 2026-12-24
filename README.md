@@ -671,8 +671,8 @@ so most new scenarios need no new bindings at all.
 TeX-dependent tests share one availability check. Set `OVERLEAF_TEST_TEX=skip` to run
 without TeX, or `OVERLEAF_TEST_TEX=required` to fail if `latexmk` or `pdflatex` is missing.
 The default, `auto`, runs those tests when both executables are available. GitHub Actions
-runs core checks on Linux and macOS with Node 22.14, 24, and 26, plus a Linux job that installs
-TeX and requires the compilation tests to run.
+runs core checks on Linux with Node 22.14, 24, and 26 and on macOS with Node 24, plus a Linux
+job that installs TeX and requires the compilation tests to run.
 
 `npm-shrinkwrap.json` is the canonical dependency lock. Update it with npm and commit it with
 `package.json`. The copy inside the published package is the runtime half of that file:

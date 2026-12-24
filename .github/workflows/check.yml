@@ -57,9 +57,13 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # One macOS job: GitHub often has no macOS runner free, and Linux covers the Node versions.
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         node: [22.14.0, 24, 26]
+        include:
+          - os: macos-latest
+            node: 24
     env:
       OVERLEAF_TEST_TEX: skip
     steps:

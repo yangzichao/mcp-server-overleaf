@@ -22,8 +22,9 @@ audit, Windows support, or availability of the real Overleaf service.
 - Installed-package tests cover both MCP transports, edits, collaborator conflicts,
   rejected pushes, restarts, concurrent clients, external and per-project configuration,
   revision reads and guarded edits, sparse checkout, and compilation after expansion.
-- Source checks run on macOS and Linux with Node 22.14, 24, and 26. A Linux job requires TeX,
-  tests compilation in the installed package, and produces the release candidate.
+- Source checks run on Linux with Node 22.14, 24, and 26, and on macOS with Node 24. A Linux
+  job requires TeX, tests compilation in the installed package, and produces the release
+  candidate.
 - Dependency audits block on any reported severity. The repository audit
   (`npm run audit:dependencies`) lets through only the advisories listed in
   `scripts/audit/acceptedAdvisories.mjs`, each with its reason and a review date after which
