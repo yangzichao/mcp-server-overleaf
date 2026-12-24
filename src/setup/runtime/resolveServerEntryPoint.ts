@@ -6,6 +6,7 @@ import { packageRootDirectory } from "../../config/loadEnvironmentFile.js";
 import { PACKAGE_NAME, PACKAGE_VERSION } from "../../config/packageMetadata.js";
 import { pinnedRuntimeDirectory } from "../configuration/userConfigurationPaths.js";
 import { SetupError } from "../setupError.js";
+import { lastingNodePath } from "./lastingNodePath.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -66,7 +67,7 @@ export async function resolveServerEntryPoint(): Promise<ServerEntryPoint> {
   const entryPointPath = isDisposable ? await installPinnedCopy() : runningPath;
 
   return {
-    command: process.execPath,
+    command: lastingNodePath(process.execPath),
     args: [entryPointPath, "--stdio"],
     installedFreshly: isDisposable,
     entryPointPath,

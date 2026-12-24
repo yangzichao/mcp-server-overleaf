@@ -40,4 +40,10 @@ describe("parseSetupOptions", () => {
   it("refuses an unknown flag", () => {
     expect(() => parseSetupOptions(["--wat"])).toThrow(/Unknown setup argument/);
   });
+
+  it("refuses a client it does not know, and lists the ones it does", () => {
+    expect(() => parseSetupOptions(["--clients", "cursr"])).toThrow(
+      'There is no client called "cursr". Choose from claude-code, codex, claude-desktop, cursor, none.',
+    );
+  });
 });

@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- Every tool refuses an argument it does not have, and names the ones it does. An unknown
+  argument used to be dropped: a call that said `projectName` instead of `project` edited and
+  published the default project, and a misspelled `expectedRevision` protected nothing.
+- `setup` no longer writes over a file it cannot read. A client configuration with a comment or a
+  trailing comma was replaced by one that held only this server. Now `setup` leaves the file as it
+  is and prints the entry to add.
+- `setup` hides the Git token while it is typed. It was shown.
+- Running `setup` again keeps the default project, gives an unnamed project a free name instead of
+  replacing `paper`, and renames a project registered under a new name instead of listing it
+  twice, which stopped the server from starting. A client's own settings for the server stay, and
+  a client that refuses the new registration keeps the old one.
+- `setup` makes an existing `projects.json` readable by its owner alone, passes its location to the
+  clients when only the shell's `XDG_CONFIG_HOME` leads to it, and registers Homebrew's lasting
+  link to Node instead of a path the next `brew upgrade` deletes.
+- A local compile or word count that runs out of time stops everything it started. pdflatex used
+  to keep a processor busy after the timeout was reported. The same happens when the server stops.
+- A document can no longer read the Git token or the session cookie from the compiler's
+  environment, and the compile report never holds them.
+- `search_project` says when it stopped at `maximumMatches` and there are more matches.
+- `--http` accepts requests from other machines for the names in the new
+  `OVERLEAF_MCP_HTTP_ALLOWED_HOSTS`; it refused all of them. An IPv6 address works as `--host`,
+  and a port that is in use is reported in one sentence.
+- In an environment file, a comment after a value is not part of the value, and a variable the
+  client passes empty does not hide the one in the file. A password in `OVERLEAF_GIT_BASE_URL` is
+  removed from error messages.
+
 ## 0.6.4
 
 No tool, action or argument changes. The README opens with what the server does and a new

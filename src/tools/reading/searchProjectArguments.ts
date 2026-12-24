@@ -1,11 +1,15 @@
 import * as z from "zod/v4";
 
-import { formatSearchMatches, type ProjectSearchMatch } from "../../latex/searchProjectFiles.js";
+import { formatSearchMatches, searchProjectFiles } from "../../latex/searchProjectFiles.js";
 import { projectArgument } from "../projectArgument.js";
 import { truncateForModel } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
+
+const DEFAULT_MAXIMUM_MATCHES = 100;
+const LARGEST_MAXIMUM_MATCHES = 500;
 
 /** The arguments and the shared words of search_project, which has a clone and an editor version. */
-export const searchProjectInput = z.object({
+export const searchProjectInput = toolInput({
   project: projectArgument,
   query: z
     .string()
@@ -20,10 +24,12 @@ export const searchProjectInput = z.object({
     .number()
     .int()
     .positive()
-    .max(500)
+    .max(LARGEST_MAXIMUM_MATCHES)
     .optional()
     .describe("Stop after this many matches, between 1 and 500 (default 100)."),
 });
+
+type SearchProjectInput = z.infer<typeof searchProjectInput>;
 
 export const SEARCH_PROJECT_TITLE = "Search the project";
 
@@ -36,6 +42,28 @@ export const SEARCH_PROJECT_MATCHING =
   "A regular expression uses JavaScript syntax, sees the first 4,000 characters of each line, and is abandoned with an error after 10 seconds; an invalid one fails with its syntax error. " +
   "maximumMatches counts matching lines, taken in path order.";
 
-export function describeSearchMatches(query: string, matches: readonly ProjectSearchMatch[]): string {
-  return matches.length === 0 ? `No matches for "${query}".` : truncateForModel(formatSearchMatches(matches));
+/** Runs the search and says so when it stopped early, since a cut list reads like a complete one. */
+export async function searchAndDescribeMatches(
+  { query, isRegularExpression = false, maximumMatches = DEFAULT_MAXIMUM_MATCHES }: SearchProjectInput,
+  project: {
+    readonly trackedFiles: readonly string[];
+    readonly readTextFile: (path: string) => Promise<string>;
+  },
+): Promise<string> {
+  // One more than asked for, which is how a list that ends exactly at the limit is told apart.
+  const found = await searchProjectFiles({
+    ...project,
+    query,
+    isRegularExpression,
+    maximumMatches: maximumMatches + 1,
+  });
+  if (found.length === 0) return `No matches for "${query}".`;
+
+  const matches = truncateForModel(formatSearchMatches(found.slice(0, maximumMatches)));
+  if (found.length <= maximumMatches) return matches;
+  const nextStep =
+    maximumMatches < LARGEST_MAXIMUM_MATCHES
+      ? `Raise maximumMatches, up to ${LARGEST_MAXIMUM_MATCHES}, or make the query narrower.`
+      : "Make the query narrower to see the rest.";
+  return `${matches}\n\nStopped after ${maximumMatches} matches; there are more. ${nextStep}`;
 }

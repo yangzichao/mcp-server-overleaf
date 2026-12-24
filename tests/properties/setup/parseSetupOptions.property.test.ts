@@ -26,7 +26,7 @@ type WrittenOption =
   | { readonly kind: "tokenFromStandardInput"; readonly argv: readonly string[] }
   | { readonly kind: "acceptDefaults"; readonly argv: readonly string[] };
 
-const clientId = fc.constantFrom("claude-code", "codex", "claude-desktop", "cursor", "none", "made-up");
+const clientId = fc.constantFrom("claude-code", "codex", "claude-desktop", "cursor", "none");
 const writtenOption: fc.Arbitrary<WrittenOption> = fc.oneof(
   bareReference.map((reference) => ({
     kind: "project" as const,

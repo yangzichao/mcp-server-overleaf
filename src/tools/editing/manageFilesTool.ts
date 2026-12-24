@@ -10,6 +10,7 @@ import type { OfferedToolGroups } from "../offeredToolGroups.js";
 import { projectArgument } from "../projectArgument.js";
 import { EDITS_LOCAL_CLONE } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { deleteFileAction } from "./fileActions/deleteFileAction.js";
 import { discardLocalChangesAction } from "./fileActions/discardLocalChangesAction.js";
 import { moveFileAction } from "./fileActions/moveFileAction.js";
@@ -36,7 +37,7 @@ const FILE_ACTIONS = [
 const FILE_AND_FOLDER_ACTIONS = [...FILE_ACTIONS, "create_folder"] as const;
 const TITLE = "Delete, move, upload or restore files and folders";
 
-const fileAndFolderInput = z.object({
+const fileAndFolderInput = toolInput({
   project: projectArgument,
   action: z.enum(FILE_AND_FOLDER_ACTIONS).describe(describeManageFilesAction(true)),
   path: z.string().optional().describe(describeManageFilesPath(true)),

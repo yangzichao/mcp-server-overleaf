@@ -1,12 +1,9 @@
-import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { relative } from "node:path";
-import { promisify } from "node:util";
 
 import { resolvePathInsideRepository } from "../../overleaf/repositoryPaths.js";
+import { runTexProgram, TexProgramNotFoundError } from "../texPrograms/runTexProgram.js";
 import { parseTexcountReport, type TexcountCounts, type TexcountReport } from "./parseTexcountReport.js";
-
-const execFileAsync = promisify(execFile);
 
 /** Overleaf gives texcount a minute for its Word Count menu. */
 const DEFAULT_WORD_COUNT_TIMEOUT_MS = 60_000;
@@ -19,35 +16,40 @@ export interface LatexWordCount extends TexcountReport {
   readonly totals: TexcountCounts;
 }
 
-async function describeTexcountFailure(
-  error: unknown,
-  projectDirectory: string,
-  timeoutMs: number,
-): Promise<WordCountFailedError> {
-  const failure = error as { code?: string | number; killed?: boolean; stdout?: string; stderr?: string };
-  if (failure.code === "ENOENT") {
-    // Node reports a missing working directory exactly like a missing program.
-    const directoryExists = await stat(projectDirectory).then(
-      (found) => found.isDirectory(),
-      () => false,
-    );
-    if (!directoryExists) {
-      return new WordCountFailedError(`The project directory ${projectDirectory} does not exist.`);
-    }
-    return new WordCountFailedError(
-      "texcount was not found on PATH. It comes with TeX Live and MacTeX and needs Perl. On a smaller TeX Live install, add it with `tlmgr install texcount`; on Debian, it is in the texlive-extra-utils package.",
-    );
+async function describeMissingTexcount(projectDirectory: string): Promise<WordCountFailedError> {
+  // Node reports a missing working directory exactly like a missing program.
+  const directoryExists = await stat(projectDirectory).then(
+    (found) => found.isDirectory(),
+    () => false,
+  );
+  if (!directoryExists) {
+    return new WordCountFailedError(`The project directory ${projectDirectory} does not exist.`);
   }
-  if (failure.killed) {
-    return new WordCountFailedError(`texcount did not finish within ${timeoutMs} ms.`);
-  }
-  const lastLines = `${failure.stderr ?? ""}\n${failure.stdout ?? ""}`
-    .trim()
-    .split("\n")
-    .slice(-5)
-    .join("\n");
   return new WordCountFailedError(
-    `texcount failed (${failure.code ?? "unknown exit status"})${lastLines ? `: ${lastLines}` : "."}`,
+    "texcount was not found on PATH. It comes with TeX Live and MacTeX and needs Perl. On a smaller TeX Live install, add it with `tlmgr install texcount`; on Debian, it is in the texlive-extra-utils package.",
+  );
+}
+
+async function runTexcount(
+  projectDirectory: string,
+  mainFilePath: string,
+  timeoutMs: number,
+): Promise<string> {
+  const run = await runTexProgram({
+    program: "texcount",
+    // "./" so that a file name starting with a dash is not read as an option.
+    programArguments: ["-nocol", "-inc", `./${mainFilePath}`],
+    workingDirectory: projectDirectory,
+    timeoutMs,
+  }).catch(async (error: unknown) => {
+    if (error instanceof TexProgramNotFoundError) throw await describeMissingTexcount(projectDirectory);
+    throw error;
+  });
+  if (run.timedOut) throw new WordCountFailedError(`texcount did not finish within ${timeoutMs} ms.`);
+  if (run.exitCode === 0) return run.stdout;
+  const lastLines = `${run.stderr}\n${run.stdout}`.trim().split("\n").slice(-5).join("\n");
+  throw new WordCountFailedError(
+    `texcount failed (${run.exitCode ?? "stopped by a signal"})${lastLines ? `: ${lastLines}` : "."}`,
   );
 }
 
@@ -70,20 +72,7 @@ export async function countLatexWords(options: {
   const { projectDirectory, mainTexFile, timeoutMs = DEFAULT_WORD_COUNT_TIMEOUT_MS } = options;
   const mainFilePath = relative(projectDirectory, resolvePathInsideRepository(projectDirectory, mainTexFile));
 
-  let output: string;
-  try {
-    // "./" so that a file name starting with a dash is not read as an option.
-    const { stdout } = await execFileAsync("texcount", ["-nocol", "-inc", `./${mainFilePath}`], {
-      cwd: projectDirectory,
-      timeout: timeoutMs,
-      maxBuffer: 32 * 1024 * 1024,
-    });
-    output = stdout;
-  } catch (error) {
-    throw await describeTexcountFailure(error, projectDirectory, timeoutMs);
-  }
-
-  const report = parseTexcountReport(output);
+  const report = parseTexcountReport(await runTexcount(projectDirectory, mainFilePath, timeoutMs));
   if (!report.totals) {
     const reasons = report.problems.length > 0 ? `: ${report.problems.join("; ")}` : ".";
     throw new WordCountFailedError(`texcount counted nothing in ${mainFilePath}${reasons}`);

@@ -1,13 +1,12 @@
 import { basename, join } from "node:path";
 
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { reviewCredentialSecrets } from "../config/review/reviewCredentials.js";
-import { redactSecrets } from "../config/secretRedaction.js";
 import type { ServerConfiguration } from "../config/serverConfiguration.js";
 import type { OverleafProjectRegistry } from "../overleaf/overleafProjectRegistry.js";
 import type { OverleafWebClient } from "../overleaf/web/overleafWebClient.js";
 
 import type { FileRevisionStore } from "./reading/fileRevisions.js";
+import { redactConfiguredSecrets } from "./redactConfiguredSecrets.js";
 
 export interface ToolContext {
   readonly fileRevisions: FileRevisionStore;
@@ -47,18 +46,7 @@ export function runToolSafely<Reply = ToolTextResult>(
     .catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       return {
-        content: [
-          {
-            type: "text" as const,
-            text: redactSecrets(message, [
-              context.configuration.overleafGitToken,
-              ...context.configuration.registeredProjects.map((project) => project.overleafGitToken ?? ""),
-              // The session cookie is the review tools' credential and covers the whole
-              // account, so it must not travel back to the model inside a failure message.
-              ...reviewCredentialSecrets(context.configuration.reviewCredentials),
-            ]),
-          },
-        ],
+        content: [{ type: "text" as const, text: redactConfiguredSecrets(message, context.configuration) }],
         isError: true,
       };
     });

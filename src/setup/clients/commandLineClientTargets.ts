@@ -19,6 +19,11 @@ interface CommandLineClientDefinition {
   buildGetArguments(serverName: string): readonly string[];
 }
 
+/** Both CLIs take `--env KEY=value`. */
+function environmentArguments(launch: McpServerLaunchSpecification): readonly string[] {
+  return Object.entries(launch.environment).flatMap(([name, value]) => ["--env", `${name}=${value}`]);
+}
+
 /**
  * The server name comes before the options in both, so neither CLI can mistake it for the
  * value of a preceding flag. Everything after `--` is the command the client will spawn.
@@ -36,6 +41,7 @@ export const CLAUDE_CODE_CLIENT: CommandLineClientDefinition = {
     "user",
     "--transport",
     "stdio",
+    ...environmentArguments(launch),
     "--",
     launch.command,
     ...launch.args,
@@ -49,18 +55,39 @@ export const CODEX_CLIENT: CommandLineClientDefinition = {
   displayName: "Codex",
   executable: "codex",
   configurationDescription: "~/.codex/config.toml, shared by the Codex CLI, desktop and IDE extension",
-  buildAddArguments: (launch) => ["mcp", "add", launch.serverName, "--", launch.command, ...launch.args],
+  buildAddArguments: (launch) => [
+    "mcp",
+    "add",
+    launch.serverName,
+    ...environmentArguments(launch),
+    "--",
+    launch.command,
+    ...launch.args,
+  ],
   buildRemoveArguments: (serverName) => ["mcp", "remove", serverName],
   buildGetArguments: (serverName) => ["mcp", "get", serverName],
 };
 
-async function succeeds(executable: string, args: readonly string[]): Promise<boolean> {
+interface ClientCommandResult {
+  readonly succeeded: boolean;
+  readonly output: string;
+}
+
+async function runClientCommand(executable: string, args: readonly string[]): Promise<ClientCommandResult> {
   try {
-    await execFileAsync(executable, [...args], { timeout: 60_000 });
-    return true;
-  } catch {
-    return false;
+    const { stdout, stderr } = await execFileAsync(executable, [...args], { timeout: 60_000 });
+    return { succeeded: true, output: `${stdout}\n${stderr}`.trim() };
+  } catch (error) {
+    const failure = error as { stdout?: string; stderr?: string; message?: string };
+    const printed = `${failure.stderr ?? ""}\n${failure.stdout ?? ""}`.trim();
+    return { succeeded: false, output: printed || (failure.message ?? String(error)) };
   }
+}
+
+function describeCommand(executable: string, args: readonly string[]): string {
+  return [executable, ...args]
+    .map((part) => (/^[\w@%+=:,./-]+$/.test(part) ? part : `'${part.replaceAll("'", "'\\''")}'`))
+    .join(" ");
 }
 
 class CommandLineClientTarget implements McpClientTarget {
@@ -74,29 +101,42 @@ class CommandLineClientTarget implements McpClientTarget {
     return this.definition.displayName;
   }
 
-  isAvailable(): Promise<boolean> {
-    return succeeds(this.definition.executable, ["--version"]);
+  get replacementWarning(): string {
+    return "Environment variables set on it are not carried over.";
   }
 
-  isAlreadyRegistered(serverName: string): Promise<boolean> {
-    return succeeds(this.definition.executable, this.definition.buildGetArguments(serverName));
+  async isAvailable(): Promise<boolean> {
+    return (await runClientCommand(this.definition.executable, ["--version"])).succeeded;
+  }
+
+  async isAlreadyRegistered(launch: McpServerLaunchSpecification): Promise<boolean> {
+    const getArguments = this.definition.buildGetArguments(launch.serverName);
+    return (await runClientCommand(this.definition.executable, getArguments)).succeeded;
   }
 
   async register(launch: McpServerLaunchSpecification): Promise<ClientRegistrationOutcome> {
-    // Removing first keeps a second run from failing on a name that is already taken.
-    await succeeds(this.definition.executable, this.definition.buildRemoveArguments(launch.serverName));
-    try {
-      await execFileAsync(this.definition.executable, [...this.definition.buildAddArguments(launch)], {
-        timeout: 60_000,
-      });
-    } catch (error) {
+    const { displayName, executable } = this.definition;
+    const addArguments = this.definition.buildAddArguments(launch);
+
+    let added = await runClientCommand(executable, addArguments);
+    let removedEarlierRegistration = false;
+    // Removing only once the name proves to be the obstacle: a client that refuses for any other
+    // reason, such as an option it is too old to know, keeps the registration it has.
+    if (!added.succeeded && /already exists/i.test(added.output)) {
+      const removeArguments = this.definition.buildRemoveArguments(launch.serverName);
+      removedEarlierRegistration = (await runClientCommand(executable, removeArguments)).succeeded;
+      added = await runClientCommand(executable, addArguments);
+    }
+    if (!added.succeeded) {
+      const reason = added.output.split("\n").slice(0, 2).join(" ");
+      const lostRegistration = removedEarlierRegistration ? " Its earlier registration is gone." : "";
       throw new SetupError(
-        `${this.definition.displayName} refused to register the server.`,
-        error instanceof Error ? error.message.split("\n").slice(0, 2).join(" ") : undefined,
+        `${displayName} refused to register the server: ${reason}.${lostRegistration}`,
+        `To add it by hand, run:\n${describeCommand(executable, addArguments)}`,
       );
     }
     return {
-      detail: `${this.definition.displayName}: added "${launch.serverName}" to ${this.definition.configurationDescription}`,
+      detail: `${displayName}: added "${launch.serverName}" to ${this.definition.configurationDescription}`,
       restartRequired: this.definition.id !== "claude-code",
     };
   }

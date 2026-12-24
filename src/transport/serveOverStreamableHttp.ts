@@ -1,8 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { isIPv6 } from "node:net";
 import { hostHeaderValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 
+import { ConfigurationError } from "../config/configurationError.js";
 import type { HttpTransportConfiguration } from "../config/httpTransportConfiguration.js";
 import { createOverleafMcpServer } from "../server/createOverleafMcpServer.js";
 import type { ToolContext } from "../tools/toolContext.js";
@@ -29,6 +31,26 @@ function rejectUnauthorized(response: ServerResponse): void {
   response.end(JSON.stringify({ error: "unauthorized" }));
 }
 
+/** An address as a URL and a Host header write it: IPv6 goes in brackets. */
+function hostInUrl(host: string): string {
+  return isIPv6(host) ? `[${host}]` : host;
+}
+
+const ALL_INTERFACES: readonly string[] = ["0.0.0.0", "::"];
+
+function listen(httpServer: Server, { host, port }: HttpTransportConfiguration): Promise<void> {
+  return new Promise((resolveListening, rejectListening) => {
+    httpServer.once("error", (error: NodeJS.ErrnoException) => {
+      const reason =
+        error.code === "EADDRINUSE"
+          ? "another program is using that port. Choose another with --port"
+          : error.message;
+      rejectListening(new ConfigurationError(`Cannot listen on ${hostInUrl(host)}:${port}: ${reason}.`));
+    });
+    httpServer.listen(port, host, resolveListening);
+  });
+}
+
 /**
  * For remote MCP clients that connect over the network instead of spawning a process.
  *
@@ -42,7 +64,13 @@ export async function serveOverStreamableHttp(
 ): Promise<void> {
   const handler = createMcpHandler(() => createOverleafMcpServer(context));
   const nodeHandler = toNodeHandler(handler);
-  const validateHostHeader = hostHeaderValidation([httpConfiguration.host, "localhost", "127.0.0.1"]);
+  const validateHostHeader = hostHeaderValidation([
+    hostInUrl(httpConfiguration.host),
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    ...httpConfiguration.allowedHostNames,
+  ]);
 
   const httpServer = createServer((request, response) => {
     if (!validateHostHeader(request, response)) return;
@@ -53,14 +81,18 @@ export async function serveOverStreamableHttp(
     void nodeHandler(request, response);
   });
 
-  await new Promise<void>((resolve) => {
-    httpServer.listen(httpConfiguration.port, httpConfiguration.host, resolve);
-  });
+  await listen(httpServer, httpConfiguration);
 
   process.stderr.write(
-    `mcp-server-overleaf: listening on http://${httpConfiguration.host}:${httpConfiguration.port} ` +
+    `mcp-server-overleaf: listening on http://${hostInUrl(httpConfiguration.host)}:${httpConfiguration.port} ` +
       `(${httpConfiguration.bearerToken ? "bearer token required" : "UNAUTHENTICATED"})\n`,
   );
+
+  if (ALL_INTERFACES.includes(httpConfiguration.host) && httpConfiguration.allowedHostNames.length === 0) {
+    process.stderr.write(
+      "mcp-server-overleaf: only requests addressed to localhost are accepted. List the names or addresses other machines use for this one in OVERLEAF_MCP_HTTP_ALLOWED_HOSTS.\n",
+    );
+  }
 
   const shutDown = async (): Promise<void> => {
     await handler.close();

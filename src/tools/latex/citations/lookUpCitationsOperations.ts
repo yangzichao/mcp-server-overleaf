@@ -11,6 +11,7 @@ import type { ProjectSourceReader } from "../../../latex/includes/walkIncludedFi
 import { requireArgument, type ToolOperation } from "../../actions/toolOperations.js";
 import { projectArgument } from "../../projectArgument.js";
 import { type ToolContext, textResult, truncateForModel } from "../../toolContext.js";
+import { toolInput } from "../../toolInput.js";
 import { type ChosenRootDocument, mainTexFileArgument } from "../chooseRootDocument.js";
 import { CITATION_LOOKUP_BUDGET_MS, startCitationLookupDeadline } from "./citationLookupDeadline.js";
 import { findCitationEntries, readProjectBibliography } from "./findCitationEntries.js";
@@ -25,7 +26,7 @@ import { DEFAULT_MAXIMUM_ENTRIES, verifyCitedEntries } from "./verifyCitedEntrie
 
 const CITATION_ACTIONS = ["verify", "find"] as const;
 
-export const lookUpCitationsInput = z.object({
+export const lookUpCitationsInput = toolInput({
   project: projectArgument,
   action: z
     .enum(CITATION_ACTIONS)

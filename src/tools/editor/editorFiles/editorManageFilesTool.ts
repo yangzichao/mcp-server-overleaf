@@ -9,6 +9,7 @@ import { createFolderAction } from "../../fileTree/createFolderAction.js";
 import { projectArgument } from "../../projectArgument.js";
 import { WRITES_TO_OVERLEAF } from "../../toolAnnotations.js";
 import { runToolSafely, type ToolContext } from "../../toolContext.js";
+import { toolInput } from "../../toolInput.js";
 import { NO_GIT_BRIDGE_NOTE } from "../editorFileArguments.js";
 import { deleteEditorEntityAction } from "./deleteEditorEntityAction.js";
 import { moveEditorEntityAction } from "./moveEditorEntityAction.js";
@@ -17,7 +18,7 @@ import { uploadEditorFolderAction } from "./uploadEditorFolderAction.js";
 
 const EDITOR_FILE_ACTIONS = ["delete", "move", "upload", "upload_folder", "create_folder"] as const;
 
-const editorManageFilesInput = z.object({
+const editorManageFilesInput = toolInput({
   project: projectArgument,
   action: z
     .enum(EDITOR_FILE_ACTIONS)

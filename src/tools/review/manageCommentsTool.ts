@@ -5,6 +5,7 @@ import { requireArgument, runSelectedOperation, type ToolOperation } from "../ac
 import { projectArgument } from "../projectArgument.js";
 import { WRITES_TO_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { addCommentAction } from "./commentActions/addCommentAction.js";
 import { deleteCommentMessageAction } from "./commentActions/deleteCommentMessageAction.js";
 import { deleteCommentThreadAction } from "./commentActions/deleteCommentThreadAction.js";
@@ -22,7 +23,7 @@ const COMMENT_ACTIONS = [
   "delete_message",
 ] as const;
 
-const manageCommentsInput = z.object({
+const manageCommentsInput = toolInput({
   project: projectArgument,
   action: z.enum(COMMENT_ACTIONS).describe("What to do. The tool description explains each action."),
   path: z

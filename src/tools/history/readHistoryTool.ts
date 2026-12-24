@@ -6,6 +6,7 @@ import { projectArgument } from "../projectArgument.js";
 import { endLineArgument, startLineArgument } from "../reading/readFileArguments.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { historyDateArgument } from "./historyDateArgument.js";
 import { describeBlameView } from "./historyViews/blameView.js";
 import { DEFAULT_COMMIT_LIMIT, describeCommitHistoryView } from "./historyViews/commitHistoryView.js";
@@ -14,7 +15,7 @@ import { revisionArgument } from "./revisionArgument.js";
 
 const HISTORY_VIEWS = ["commits", "diff", "blame"] as const;
 
-const readHistoryInput = z.object({
+const readHistoryInput = toolInput({
   project: projectArgument,
   view: z
     .enum(HISTORY_VIEWS)

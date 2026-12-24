@@ -25,6 +25,7 @@ function refusingProxy<T extends object>(known: T): T {
 export function registeredTools(offered: OfferedToolGroups): RegisteredTool[] {
   const configuration = refusingProxy({
     overleafGitToken: "",
+    overleafGitBaseUrl: "https://git.example.org",
     registeredProjects: [],
     reviewCredentials: undefined,
   });

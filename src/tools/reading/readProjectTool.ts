@@ -7,6 +7,7 @@ import type { OfferedToolGroups } from "../offeredToolGroups.js";
 import { projectArgument } from "../projectArgument.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { describeDocumentOutline } from "./projectViews/documentOutlineView.js";
 import { describeLocalWordCount } from "./projectViews/localWordCountView.js";
 import { describePendingChanges } from "./projectViews/pendingChangesView.js";
@@ -33,7 +34,7 @@ type ProjectViewName = (typeof CLONE_VIEWS)[number] | (typeof ACCOUNT_VIEWS)[num
 type ProjectViewNames = readonly [ProjectViewName, ...ProjectViewName[]];
 
 function buildReadProjectInput(viewNames: ProjectViewNames, accountViewsOffered: boolean) {
-  return z.object({
+  return toolInput({
     project: projectArgument,
     view: z
       .enum(viewNames)

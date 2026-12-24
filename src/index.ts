@@ -37,6 +37,7 @@ Environment:
   OVERLEAF_MCP_WORKSPACE_DIR   where clones live (default ~/.overleaf-mcp/projects)
   OVERLEAF_MCP_CHECKOUT_MODE   full (default) or text-only sparse checkout
   OVERLEAF_MCP_HTTP_AUTH_TOKEN bearer token required by --http unless --allow-anonymous
+  OVERLEAF_MCP_HTTP_ALLOWED_HOSTS names other machines use for this one, comma-separated
 
 Review and web tools (optional; read_review, manage_tracked_changes, manage_comments,
 manage_project and compiling on Overleaf appear once a cookie is set):

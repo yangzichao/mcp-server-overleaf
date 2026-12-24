@@ -1,6 +1,7 @@
 import { formatCompileReport } from "../../latex/formatCompileReport.js";
 import { containsDocumentEnvironment, guessMainTexFile } from "../../latex/latexProjectFiles.js";
 import { compileLatexProject } from "../../workflow/compileLatexProject.js";
+import { redactConfiguredSecrets } from "../redactConfiguredSecrets.js";
 import {
   buildDirectoryForProject,
   type ToolContext,
@@ -63,7 +64,10 @@ export function compileLocally(
       modifiedAtMsBeforeCompile,
       succeeded: result.succeeded,
     });
-    const report = truncateForModel(formatCompileReport(result));
+    // TeX may read any file this user can, the one holding the Git token included, and print it.
+    const report = truncateForModel(
+      redactConfiguredSecrets(formatCompileReport(result), context.configuration),
+    );
     if (!pdfPath) return textResult(report);
     return textResult(
       `${report}\n\n${await describeCompiledFiles(buildDirectory, resolvedMainTexFile, pdfPath)}`,

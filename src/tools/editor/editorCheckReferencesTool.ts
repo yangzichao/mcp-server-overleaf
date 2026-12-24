@@ -16,6 +16,7 @@ import { projectArgument } from "../projectArgument.js";
 import { withReviewSession } from "../review/openReviewSession.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult, truncateForModel } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { NO_GIT_BRIDGE_NOTE } from "./editorFileArguments.js";
 import { findMainDocumentPath } from "./editorProjectViews/editorFilesView.js";
 
@@ -39,7 +40,7 @@ export function registerEditorCheckReferencesTool(server: McpServer, context: To
         CHECK_REFERENCES_SCOPE +
         `${NO_GIT_BRIDGE_NOTE} Documents are read as the editor holds them now, with pending suggestions shown as if accepted, and an uploaded figure counts as present. ` +
         CHECK_REFERENCES_RETURNS,
-      inputSchema: z.object({ project: projectArgument, mainTexFile: editorMainTexFileArgument }),
+      inputSchema: toolInput({ project: projectArgument, mainTexFile: editorMainTexFileArgument }),
       annotations: READS_OVERLEAF,
     },
     async ({ project, mainTexFile }) =>

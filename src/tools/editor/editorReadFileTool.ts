@@ -17,6 +17,7 @@ import {
 import { withReviewSession } from "../review/openReviewSession.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { editorPathArgument, NO_GIT_BRIDGE_NOTE } from "./editorFileArguments.js";
 import { readFromEditor } from "./editorFileReads.js";
 
@@ -35,7 +36,7 @@ export function registerEditorReadFileTool(server: McpServer, context: ToolConte
         "Text is cut off after 60,000 characters, so use a line range or a section to sample a large file. " +
         `${IMAGE_READ_DESCRIPTION} ` +
         "Fails for a path that is neither a document nor an upload, naming the documents that exist; for any other upload, which manage_project (action download_zip) can fetch, and a PDF or EPS figure is refused with the command that renders it to PNG; for sectionTitle combined with a line range; for followIncludes combined with any other read argument or on a file that is not .tex; and for startLine after endLine or past the last line.",
-      inputSchema: z.object({
+      inputSchema: toolInput({
         project: projectArgument,
         path: editorPathArgument,
         startLine: startLineArgument.describe(
