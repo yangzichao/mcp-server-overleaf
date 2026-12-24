@@ -3,6 +3,7 @@ import * as z from "zod/v4";
 import { OVERLEAF_COMPILERS } from "../../../overleaf/web/projects/projectSettings.js";
 import { SHARING_ACCESS_LEVELS } from "../../../overleaf/web/projects/sharing/sharingAccessLevels.js";
 import { PROJECT_ARGUMENT_DESCRIPTION } from "../../projectArgument.js";
+import { toolInput } from "../../toolInput.js";
 import { PROJECT_LIST_MOVES } from "../projectActions/moveProjectBetweenListsAction.js";
 
 const PROJECT_ACTIONS = [
@@ -21,7 +22,7 @@ const PROJECT_ACTIONS = [
   "revoke_invite",
 ] as const;
 
-export const manageProjectInput = z.object({
+export const manageProjectInput = toolInput({
   action: z
     .enum(PROJECT_ACTIONS)
     .describe(

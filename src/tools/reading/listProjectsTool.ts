@@ -14,6 +14,7 @@ import {
   textResult,
   truncateForModel,
 } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { requireOverleafWebClient } from "../web/requireOverleafWebClient.js";
 import { ACCOUNT_PROJECT_FILTERS } from "./accountProjectFilters.js";
 import { type AccountProjectQuery, describeAccountProjects } from "./describeAccountProjects.js";
@@ -38,9 +39,9 @@ const nameContainsArgument = z
   .optional()
   .describe("Only projects whose name contains this text, compared case-insensitively. Omit to list all.");
 
-const configuredOnlyInput = z.object({ nameContains: nameContainsArgument });
+const configuredOnlyInput = toolInput({ nameContains: nameContainsArgument });
 
-const withAccountInput = z.object({
+const withAccountInput = toolInput({
   nameContains: nameContainsArgument,
   filter: z
     .enum(ACCOUNT_PROJECT_FILTERS)

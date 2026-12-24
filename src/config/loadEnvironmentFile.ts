@@ -15,13 +15,25 @@ import { dropUnfilledBundleSettings } from "./unfilledBundleSettings.js";
 // which `.` alone does not match.
 const ASSIGNMENT_PATTERN = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/s;
 
-function stripSurroundingQuotes(rawValue: string): string {
-  const trimmed = rawValue.trim();
-  const isQuoted =
-    trimmed.length >= 2 &&
-    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-      (trimmed.startsWith("'") && trimmed.endsWith("'")));
-  return isQuoted ? trimmed.slice(1, -1) : trimmed;
+function isQuotedWhole(value: string): boolean {
+  const quote = value[0];
+  return value.length >= 2 && (quote === '"' || quote === "'") && value.endsWith(quote);
+}
+
+/** Where a comment after the value starts: at a # with white space before it, as in a shell. */
+function commentStart(rawValue: string): number {
+  for (let index = rawValue.indexOf("#"); index !== -1; index = rawValue.indexOf("#", index + 1)) {
+    if (/\s/.test(rawValue[index - 1] ?? "")) return index;
+  }
+  return rawValue.length;
+}
+
+function readValue(rawValue: string): string {
+  const written = rawValue.trim();
+  // Checked first, because a # inside quotes belongs to the value.
+  if (isQuotedWhole(written)) return written.slice(1, -1);
+  const withoutComment = rawValue.slice(0, commentStart(rawValue)).trim();
+  return isQuotedWhole(withoutComment) ? withoutComment.slice(1, -1) : withoutComment;
 }
 
 export function parseEnvironmentFile(fileContents: string): Record<string, string> {
@@ -31,7 +43,7 @@ export function parseEnvironmentFile(fileContents: string): Record<string, strin
     const match = ASSIGNMENT_PATTERN.exec(line);
     const [, name, rawValue] = match ?? [];
     if (name === undefined) continue;
-    parsed[name] = stripSurroundingQuotes(rawValue ?? "");
+    parsed[name] = readValue(rawValue ?? "");
   }
   return parsed;
 }
@@ -93,6 +105,7 @@ export function loadEnvironmentFileIfPresent(
   }
 
   for (const [name, value] of Object.entries(parseEnvironmentFile(fileContents))) {
-    if (environment[name] === undefined) environment[name] = value;
+    // A client's settings form passes a field left empty as "", which configures nothing.
+    if ((environment[name] ?? "").trim() === "") environment[name] = value;
   }
 }

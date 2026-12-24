@@ -1,11 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import * as z from "zod/v4";
 
 import { checkProjectReferences } from "../../latex/references/checkProjectReferences.js";
 import { requireSynchronizedWithOverleaf } from "../../workflow/synchronizeWithOverleaf.js";
 import { projectArgument } from "../projectArgument.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult, truncateForModel } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import {
   CHECK_REFERENCES_FINDS,
   CHECK_REFERENCES_GUESSED_ROOT,
@@ -29,7 +29,7 @@ export function registerCheckReferencesTool(server: McpServer, context: ToolCont
         CHECK_REFERENCES_SCOPE +
         "Pulls from Overleaf first. " +
         CHECK_REFERENCES_RETURNS,
-      inputSchema: z.object({ project: projectArgument, mainTexFile: mainTexFileArgument }),
+      inputSchema: toolInput({ project: projectArgument, mainTexFile: mainTexFileArgument }),
       annotations: READS_OVERLEAF,
     },
     async ({ project, mainTexFile }) =>

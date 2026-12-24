@@ -5,6 +5,7 @@ import { requireArgument, runSelectedOperation, type ToolOperation } from "../ac
 import { projectArgument } from "../projectArgument.js";
 import { WRITES_TO_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { appendInEditor } from "./editorEdits/appendInEditor.js";
 import { replaceSectionInEditor } from "./editorEdits/replaceSectionInEditor.js";
 import { replaceTextInEditor } from "./editorEdits/replaceTextInEditor.js";
@@ -13,7 +14,7 @@ import { editorPathArgument, NO_GIT_BRIDGE_NOTE } from "./editorFileArguments.js
 
 const EDITOR_EDIT_ACTIONS = ["replace_text", "replace_section", "write", "append"] as const;
 
-const editorEditFileInput = z.object({
+const editorEditFileInput = toolInput({
   project: projectArgument,
   action: z
     .enum(EDITOR_EDIT_ACTIONS)

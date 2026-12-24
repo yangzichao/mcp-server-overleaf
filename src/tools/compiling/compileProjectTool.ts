@@ -6,6 +6,7 @@ import type { OfferedToolGroups } from "../offeredToolGroups.js";
 import { projectArgument } from "../projectArgument.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { compileLocally } from "./compileLocally.js";
 import { compileOnOverleafServers } from "./compileOnOverleafServers.js";
 import {
@@ -22,7 +23,7 @@ const STOP_ON_FIRST_ERROR_DESCRIPTION =
 
 const COMPILE_PLACES = ["local", "overleaf"] as const;
 
-const bothPlacesInput = z.object({
+const bothPlacesInput = toolInput({
   project: projectArgument,
   where: z
     .enum(COMPILE_PLACES)
@@ -80,7 +81,7 @@ function registerLocalOnly(server: McpServer, context: ToolContext): void {
     {
       title: TITLE,
       description: LOCAL_ONLY_COMPILE_DESCRIPTION,
-      inputSchema: z.object({
+      inputSchema: toolInput({
         project: projectArgument,
         mainTexFile: z
           .string()
@@ -101,7 +102,7 @@ function registerOverleafOnly(server: McpServer, context: ToolContext): void {
     {
       title: TITLE,
       description: OVERLEAF_ONLY_COMPILE_DESCRIPTION,
-      inputSchema: z.object({
+      inputSchema: toolInput({
         project: projectArgument,
         mainTexFile: z
           .string()

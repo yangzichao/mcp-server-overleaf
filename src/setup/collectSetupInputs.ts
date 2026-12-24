@@ -1,3 +1,4 @@
+import { chooseProjectName } from "./inputs/chooseProjectName.js";
 import { parseOverleafProjectReference } from "./inputs/parseOverleafProjectReference.js";
 import type { SetupOptions } from "./parseSetupOptions.js";
 import type { ConsolePrompt } from "./prompts/consolePrompt.js";
@@ -9,27 +10,65 @@ export interface CollectedProject {
   readonly overleafProjectId: string;
 }
 
+/** Every project name in use, with its project id. */
+export type RegisteredProjectNames = ReadonlyMap<string, string>;
+
 const TOKEN_PAGE = "https://www.overleaf.com/user/settings";
 
-function defaultProjectName(index: number): string {
-  return index === 0 ? "paper" : `paper${index + 1}`;
-}
-
-export function collectProjectsFromOptions(options: SetupOptions): readonly CollectedProject[] {
-  return options.projects.map((project, index) => ({
-    projectName: project.projectName || defaultProjectName(index),
+export function collectProjectsFromOptions(
+  options: SetupOptions,
+  registeredNames: RegisteredProjectNames,
+): readonly CollectedProject[] {
+  const requested = options.projects.map((project) => ({
+    projectName: project.projectName,
     overleafProjectId: parseOverleafProjectReference(project.reference),
   }));
+
+  const takenNames = new Map(registeredNames);
+  const namesGivenHere = new Map<string, string>();
+  for (const { projectName, overleafProjectId } of requested) {
+    if (!projectName) continue;
+    if ((namesGivenHere.get(projectName) ?? overleafProjectId) !== overleafProjectId) {
+      throw new SetupError(`Two different projects are called "${projectName}".`);
+    }
+    namesGivenHere.set(projectName, overleafProjectId);
+    takenNames.set(projectName, overleafProjectId);
+  }
+
+  return requested.map(({ projectName: givenName, overleafProjectId }) => {
+    const projectName = givenName || chooseProjectName(overleafProjectId, takenNames);
+    takenNames.set(projectName, overleafProjectId);
+    return { projectName, overleafProjectId };
+  });
 }
 
-export async function askForProjects(prompt: ConsolePrompt): Promise<readonly CollectedProject[]> {
+async function askForProjectName(
+  prompt: ConsolePrompt,
+  overleafProjectId: string,
+  takenNames: RegisteredProjectNames,
+): Promise<string> {
+  const suggestedName = chooseProjectName(overleafProjectId, takenNames);
+  for (;;) {
+    const projectName = await prompt.askForLine("A short name for it", suggestedName);
+    const takenByProjectId = takenNames.get(projectName);
+    if (takenByProjectId === undefined || takenByProjectId === overleafProjectId) return projectName;
+    writeLine(`"${projectName}" is already the name of project ${takenByProjectId}. Choose another.`);
+  }
+}
+
+export async function askForProjects(
+  prompt: ConsolePrompt,
+  registeredNames: RegisteredProjectNames,
+): Promise<readonly CollectedProject[]> {
   writeLine("Open the project in Overleaf and copy the address from the browser's address bar.");
+  const takenNames = new Map(registeredNames);
   const projects: CollectedProject[] = [];
   do {
     const reference = await prompt.askForLine("Overleaf project address");
     if (!reference) throw new SetupError("No project address was given.");
     const overleafProjectId = parseOverleafProjectReference(reference);
-    const projectName = await prompt.askForLine("A short name for it", defaultProjectName(projects.length));
+    const projectName = await askForProjectName(prompt, overleafProjectId, takenNames);
+    takenNames.set(projectName, overleafProjectId);
     projects.push({ projectName, overleafProjectId });
   } while (await prompt.askToConfirm("Add another project?", false));
   return projects;

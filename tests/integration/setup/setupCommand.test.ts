@@ -1,44 +1,9 @@
-import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { serverEntryPoint } from "../support/serverUnderTest.js";
-import { FakeOverleafRemote } from "./fakeOverleafRemote.js";
-
-interface SetupRun {
-  readonly exitCode: number | null;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-
-function runSetup(
-  args: readonly string[],
-  options: { configurationHome: string; gitBaseUrl: string; token?: string },
-): Promise<SetupRun> {
-  return new Promise((resolveRun, rejectRun) => {
-    const child = spawn(process.execPath, [serverEntryPoint, "setup", ...args], {
-      env: {
-        ...process.env,
-        XDG_CONFIG_HOME: options.configurationHome,
-        APPDATA: options.configurationHome,
-        OVERLEAF_GIT_BASE_URL: options.gitBaseUrl,
-      },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      stdout += String(chunk);
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += String(chunk);
-    });
-    child.on("error", rejectRun);
-    child.on("close", (exitCode) => resolveRun({ exitCode, stdout, stderr }));
-    child.stdin.end(options.token ?? "");
-  });
-}
+import { FakeOverleafRemote } from "../fakeOverleafRemote.js";
+import { runSetup } from "./runSetup.js";
 
 describe("setup command", () => {
   let remote: FakeOverleafRemote;

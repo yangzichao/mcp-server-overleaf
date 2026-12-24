@@ -3,6 +3,8 @@ import { ConfigurationError } from "./serverConfiguration.js";
 export interface HttpTransportConfiguration {
   readonly host: string;
   readonly port: number;
+  /** Names a request may use in its Host header, besides the address the server listens on. */
+  readonly allowedHostNames: readonly string[];
   /** When null the endpoint is unauthenticated, which is only allowed with an explicit opt-in. */
   readonly bearerToken: string | null;
 }
@@ -11,6 +13,23 @@ export interface HttpTransportOverrides {
   readonly port?: number | undefined;
   readonly host?: string | undefined;
   readonly allowAnonymous?: boolean;
+}
+
+function parseAllowedHostNames(rawValue: string | undefined): readonly string[] {
+  return (rawValue ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      try {
+        // The host name alone, since a Host header is compared without its port.
+        return new URL(`http://${entry}`).hostname;
+      } catch {
+        throw new ConfigurationError(
+          `OVERLEAF_MCP_HTTP_ALLOWED_HOSTS has "${entry}", which is not a host name such as papers.example.org.`,
+        );
+      }
+    });
 }
 
 export function loadHttpTransportConfiguration(
@@ -40,6 +59,7 @@ export function loadHttpTransportConfiguration(
     // loopback-only default into a port the whole network can reach.
     host: overrides.host?.trim() || environment.OVERLEAF_MCP_HTTP_HOST?.trim() || "127.0.0.1",
     port,
+    allowedHostNames: parseAllowedHostNames(environment.OVERLEAF_MCP_HTTP_ALLOWED_HOSTS),
     bearerToken,
   };
 }

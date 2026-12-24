@@ -5,12 +5,13 @@ import { requireArgument, runSelectedOperation, type ToolOperation } from "../ac
 import { projectArgument } from "../projectArgument.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { describeCommentThreadsView } from "./reviewViews/commentThreadsView.js";
 import { describeTrackedChangesView } from "./reviewViews/trackedChangesView.js";
 
 const REVIEW_VIEWS = ["tracked_changes", "comments"] as const;
 
-const readReviewInput = z.object({
+const readReviewInput = toolInput({
   project: projectArgument,
   view: z.enum(REVIEW_VIEWS).describe("What to read. The tool description says what each view lists."),
   path: z

@@ -1,12 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 
-import { searchProjectFiles } from "../../latex/searchProjectFiles.js";
 import { createEditorProjectSourceReader } from "../latex/editorProjectSourceReader.js";
 import {
-  describeSearchMatches,
   SEARCH_PROJECT_MATCHING,
   SEARCH_PROJECT_PURPOSE,
   SEARCH_PROJECT_TITLE,
+  searchAndDescribeMatches,
   searchProjectInput,
 } from "../reading/searchProjectArguments.js";
 import { withReviewSession } from "../review/openReviewSession.js";
@@ -28,19 +27,17 @@ export function registerEditorSearchProjectTool(server: McpServer, context: Tool
       inputSchema: searchProjectInput,
       annotations: READS_OVERLEAF,
     },
-    async ({ project, query, isRegularExpression, maximumMatches }) =>
+    async (input) =>
       runToolSafely(context, () =>
-        withReviewSession(context, project, async (session) => {
+        withReviewSession(context, input.project, async (session) => {
           const reader = createEditorProjectSourceReader(session);
-          const matches = await searchProjectFiles({
-            // Sorted, so maximumMatches stops at the same files a clone's sorted `git ls-files` would.
-            trackedFiles: session.project.documents.map((document) => document.path).sort(),
-            readTextFile: (path) => reader.readTextFile(path),
-            query,
-            isRegularExpression: isRegularExpression ?? false,
-            maximumMatches: maximumMatches ?? 100,
-          });
-          return textResult(describeSearchMatches(query, matches));
+          return textResult(
+            await searchAndDescribeMatches(input, {
+              // Sorted, so maximumMatches stops at the same files a clone's sorted `git ls-files` would.
+              trackedFiles: session.project.documents.map((document) => document.path).sort(),
+              readTextFile: (path) => reader.readTextFile(path),
+            }),
+          );
         }),
       ),
   );

@@ -1,11 +1,14 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
+import { readJsonObjectFile } from "../files/readJsonObjectFile.js";
+import { replaceFileKeepingPrevious } from "../files/replaceFileKeepingPrevious.js";
 import type {
   ClientRegistrationOutcome,
   McpClientTarget,
   McpServerLaunchSpecification,
 } from "./mcpClientTarget.js";
+import { buildMcpServerEntry, describeManualEntry, isJsonObject } from "./mcpServerEntry.js";
 
 interface JsonConfigurationClientDefinition {
   readonly id: string;
@@ -44,36 +47,26 @@ function jsonConfigurationClientDefinitions(): readonly JsonConfigurationClientD
   ];
 }
 
-export interface McpServersConfiguration {
-  mcpServers?: Record<string, unknown>;
-  [otherSetting: string]: unknown;
-}
+type JsonObject = Readonly<Record<string, unknown>>;
 
 /**
  * Merged rather than replaced. These files hold every MCP server the person has set up,
  * and overwriting one to add ours would silently disconnect the rest.
  */
 export function mergeMcpServerIntoConfiguration(
-  existingConfiguration: McpServersConfiguration,
+  existingConfiguration: JsonObject,
   launch: McpServerLaunchSpecification,
-): McpServersConfiguration {
+): JsonObject & { readonly mcpServers: JsonObject } {
+  const existingServers = isJsonObject(existingConfiguration.mcpServers)
+    ? existingConfiguration.mcpServers
+    : {};
   return {
     ...existingConfiguration,
     mcpServers: {
-      ...(existingConfiguration.mcpServers ?? {}),
-      [launch.serverName]: { command: launch.command, args: [...launch.args] },
+      ...existingServers,
+      [launch.serverName]: buildMcpServerEntry(launch, existingServers[launch.serverName]),
     },
   };
-}
-
-function readConfiguration(filePath: string): McpServersConfiguration {
-  if (!existsSync(filePath)) return {};
-  try {
-    const parsed = JSON.parse(readFileSync(filePath, "utf8")) as unknown;
-    return typeof parsed === "object" && parsed !== null ? (parsed as McpServersConfiguration) : {};
-  } catch {
-    return {};
-  }
 }
 
 class JsonConfigurationClientTarget implements McpClientTarget {
@@ -91,27 +84,33 @@ class JsonConfigurationClientTarget implements McpClientTarget {
     return Promise.resolve(existsSync(this.definition.installationMarkerPath));
   }
 
-  isAlreadyRegistered(serverName: string): Promise<boolean> {
-    return Promise.resolve(
-      Boolean(readConfiguration(this.definition.configurationFilePath).mcpServers?.[serverName]),
-    );
+  isAlreadyRegistered(launch: McpServerLaunchSpecification): Promise<boolean> {
+    const servers = this.readExistingConfiguration(launch).mcpServers;
+    return Promise.resolve(isJsonObject(servers) && servers[launch.serverName] !== undefined);
   }
 
   register(launch: McpServerLaunchSpecification): Promise<ClientRegistrationOutcome> {
     const { configurationFilePath } = this.definition;
-    const existingConfiguration = readConfiguration(configurationFilePath);
-
-    mkdirSync(dirname(configurationFilePath), { recursive: true });
-    if (existsSync(configurationFilePath)) {
-      copyFileSync(configurationFilePath, `${configurationFilePath}.previous`);
-    }
-    const merged = mergeMcpServerIntoConfiguration(existingConfiguration, launch);
-    writeFileSync(configurationFilePath, `${JSON.stringify(merged, null, 2)}\n`);
-
+    const merged = mergeMcpServerIntoConfiguration(this.readExistingConfiguration(launch), launch);
+    const previousPath = replaceFileKeepingPrevious(
+      configurationFilePath,
+      `${JSON.stringify(merged, null, 2)}\n`,
+      { holdsSecret: false },
+    );
+    const backupNote = previousPath ? `, and kept the previous file at ${previousPath}` : "";
     return Promise.resolve({
-      detail: `${this.definition.displayName}: added "${launch.serverName}" to ${configurationFilePath}`,
+      detail: `${this.definition.displayName}: added "${launch.serverName}" to ${configurationFilePath}${backupNote}`,
       restartRequired: true,
     });
+  }
+
+  private readExistingConfiguration(launch: McpServerLaunchSpecification): JsonObject {
+    return (
+      readJsonObjectFile(
+        this.definition.configurationFilePath,
+        `Add "${launch.serverName}" to its mcpServers yourself:\n${describeManualEntry(launch)}`,
+      ) ?? {}
+    );
   }
 }
 

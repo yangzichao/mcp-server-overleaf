@@ -53,6 +53,14 @@ describe("parseEnvironmentFile", () => {
     });
   });
 
+  it("leaves out a comment after the value, but not a # inside it", () => {
+    expect(
+      parseEnvironmentFile(
+        ["A=olp_x # expires in May", 'B="two" # quoted', "C=a#b", 'D="a # b"', "E= # nothing yet"].join("\n"),
+      ),
+    ).toEqual({ A: "olp_x", B: "two", C: "a#b", D: "a # b", E: "" });
+  });
+
   it("does not strip mismatched quotes", () => {
     expect(parseEnvironmentFile('A="unbalanced')).toEqual({ A: '"unbalanced' });
   });
@@ -121,6 +129,15 @@ describe("loadEnvironmentFileIfPresent", () => {
     const environment: NodeJS.ProcessEnv = {};
     loadEnvironmentFileIfPresent(environment, missingFilePath);
     expect(environment).toEqual({});
+  });
+
+  it("fills in a variable the client passed empty", () => {
+    const environment: NodeJS.ProcessEnv = {
+      OVERLEAF_MCP_ENV_FILE: environmentFilePath,
+      OVERLEAF_GIT_TOKEN: "",
+    };
+    loadEnvironmentFileIfPresent(environment);
+    expect(environment.OVERLEAF_GIT_TOKEN).toBe("olp_fromfile");
   });
 
   it("loads an explicit external file even when a client overrides one variable", () => {

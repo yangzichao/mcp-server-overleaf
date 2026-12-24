@@ -1,14 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 
-import { searchProjectFiles } from "../../latex/searchProjectFiles.js";
 import { requireSynchronizedWithOverleaf } from "../../workflow/synchronizeWithOverleaf.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
 import {
-  describeSearchMatches,
   SEARCH_PROJECT_MATCHING,
   SEARCH_PROJECT_PURPOSE,
   SEARCH_PROJECT_TITLE,
+  searchAndDescribeMatches,
   searchProjectInput,
 } from "./searchProjectArguments.js";
 
@@ -24,20 +23,16 @@ export function registerSearchProjectTool(server: McpServer, context: ToolContex
       inputSchema: searchProjectInput,
       annotations: READS_OVERLEAF,
     },
-    async ({ project, query, isRegularExpression, maximumMatches }) =>
+    async (input) =>
       runToolSafely(context, () =>
-        context.projectRegistry.withRepository(project, async (repository) => {
+        context.projectRegistry.withRepository(input.project, async (repository) => {
           await requireSynchronizedWithOverleaf(repository);
-
-          const matches = await searchProjectFiles({
-            trackedFiles: await repository.listTrackedFiles(),
-            readTextFile: (path) => repository.readTextFile(path),
-            query,
-            isRegularExpression: isRegularExpression ?? false,
-            maximumMatches: maximumMatches ?? 100,
-          });
-
-          return textResult(describeSearchMatches(query, matches));
+          return textResult(
+            await searchAndDescribeMatches(input, {
+              trackedFiles: await repository.listTrackedFiles(),
+              readTextFile: (path) => repository.readTextFile(path),
+            }),
+          );
         }),
       ),
   );

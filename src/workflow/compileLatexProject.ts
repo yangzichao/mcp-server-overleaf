@@ -1,11 +1,8 @@
-import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
-import { promisify } from "node:util";
 
 import { collectLatexDiagnostics } from "../latex/collectLatexDiagnostics.js";
 import { readFinalCompileLog } from "./readFinalCompileLog.js";
-
-const execFileAsync = promisify(execFile);
+import { runTexProgram, TexProgramNotFoundError, type TexProgramRun } from "./texPrograms/runTexProgram.js";
 
 export interface CompileResult {
   readonly succeeded: boolean;
@@ -46,53 +43,56 @@ export async function compileLatexProject(options: {
   ];
 
   const startedAtMs = Date.now();
-  const finalLog = (succeeded: boolean) =>
-    readFinalCompileLog({ buildDirectory, mainTexFile, startedAtMs, succeeded });
+  const run = await runLatexmk(latexmkArguments, repositoryDirectory, timeoutMs);
+  const succeeded = run.exitCode === 0 && !run.timedOut;
+  const combinedOutput = `${run.stdout}\n${run.stderr}`;
+  const finalLog = await readFinalCompileLog({ buildDirectory, mainTexFile, startedAtMs, succeeded });
 
-  try {
-    const { stdout, stderr } = await execFileAsync("latexmk", latexmkArguments, {
-      cwd: repositoryDirectory,
-      timeout: timeoutMs,
-      maxBuffer: 32 * 1024 * 1024,
-    });
-    const combinedOutput = `${stdout}\n${stderr}`;
-    const diagnostics = collectLatexDiagnostics((await finalLog(true)) ?? combinedOutput);
+  if (succeeded) {
+    const diagnostics = collectLatexDiagnostics(finalLog ?? combinedOutput);
     return {
-      succeeded: true,
+      succeeded,
       mainTexFile,
       errorLines: diagnostics.errorLines,
       warningLines: diagnostics.warningLines,
       tailOfLog: combinedOutput.split("\n").slice(-30).join("\n"),
     };
+  }
+
+  const logDiagnostics = collectLatexDiagnostics(finalLog ?? "");
+  // latexmk can stop before any LaTeX pass runs, and then only its own output says why.
+  const diagnostics =
+    logDiagnostics.errorLines.length > 0 ? logDiagnostics : collectLatexDiagnostics(combinedOutput);
+  if (run.timedOut) {
+    diagnostics.errorLines.unshift(`Compilation timed out after ${timeoutMs} ms.`);
+  } else if (diagnostics.errorLines.length === 0) {
+    diagnostics.errorLines.push(`latexmk failed (${run.exitCode ?? "stopped by a signal"}).`);
+  }
+  return {
+    succeeded,
+    mainTexFile,
+    errorLines: diagnostics.errorLines.slice(0, MAXIMUM_REPORTED_DIAGNOSTICS),
+    warningLines: diagnostics.warningLines,
+    tailOfLog: combinedOutput.split("\n").slice(-40).join("\n"),
+  };
+}
+
+async function runLatexmk(
+  latexmkArguments: readonly string[],
+  workingDirectory: string,
+  timeoutMs: number,
+): Promise<TexProgramRun> {
+  try {
+    return await runTexProgram({
+      program: "latexmk",
+      programArguments: latexmkArguments,
+      workingDirectory,
+      timeoutMs,
+    });
   } catch (error) {
-    const failure = error as {
-      stdout?: string;
-      stderr?: string;
-      message?: string;
-      code?: string | number;
-      killed?: boolean;
-    };
-    if (failure.code === "ENOENT") {
-      throw new Error(
-        "latexmk was not found on PATH. Install a TeX distribution (MacTeX/TeX Live), or compile on Overleaf's servers with compile_project (where overleaf), which needs OVERLEAF_SESSION_COOKIE and compiles only what has been pushed.",
-      );
-    }
-    const combinedOutput = `${failure.stdout ?? ""}\n${failure.stderr ?? ""}`;
-    const logDiagnostics = collectLatexDiagnostics((await finalLog(false)) ?? "");
-    // latexmk can stop before any LaTeX pass runs, and then only its own output says why.
-    const diagnostics =
-      logDiagnostics.errorLines.length > 0 ? logDiagnostics : collectLatexDiagnostics(combinedOutput);
-    if (failure.killed) {
-      diagnostics.errorLines.unshift(`Compilation timed out after ${timeoutMs} ms.`);
-    } else if (diagnostics.errorLines.length === 0) {
-      diagnostics.errorLines.push(`latexmk failed (${failure.code ?? "unknown exit status"}).`);
-    }
-    return {
-      succeeded: false,
-      mainTexFile,
-      errorLines: diagnostics.errorLines.slice(0, MAXIMUM_REPORTED_DIAGNOSTICS),
-      warningLines: diagnostics.warningLines,
-      tailOfLog: combinedOutput.split("\n").slice(-40).join("\n"),
-    };
+    if (!(error instanceof TexProgramNotFoundError)) throw error;
+    throw new Error(
+      "latexmk was not found on PATH. Install a TeX distribution (MacTeX/TeX Live), or compile on Overleaf's servers with compile_project (where overleaf), which needs OVERLEAF_SESSION_COOKIE and compiles only what has been pushed.",
+    );
   }
 }

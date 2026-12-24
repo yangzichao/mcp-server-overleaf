@@ -13,6 +13,7 @@ import {
 import { withReviewSession } from "../review/openReviewSession.js";
 import { READS_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { NO_GIT_BRIDGE_NOTE } from "./editorFileArguments.js";
 import { describeEditorFiles } from "./editorProjectViews/editorFilesView.js";
 import { describeEditorOutline } from "./editorProjectViews/editorOutlineView.js";
@@ -20,7 +21,7 @@ import { describeEditorOverview } from "./editorProjectViews/editorOverviewView.
 
 const EDITOR_PROJECT_VIEWS = ["overview", "files", "outline", "members", "word_count"] as const;
 
-const editorReadProjectInput = z.object({
+const editorReadProjectInput = toolInput({
   project: projectArgument,
   view: z
     .enum(EDITOR_PROJECT_VIEWS)

@@ -6,10 +6,14 @@ function allClientTargets(): readonly McpClientTarget[] {
   return [...commandLineClientTargets(), ...jsonConfigurationClientTargets()];
 }
 
-/** Only clients that are actually on this computer; setup never creates one from nothing. */
 /** The id that means "write the configuration, register with nothing". */
 export const NO_CLIENTS = "none";
 
+export function supportedClientIds(): readonly string[] {
+  return allClientTargets().map((target) => target.id);
+}
+
+/** Only clients that are actually on this computer; setup never creates one from nothing. */
 export async function collectAvailableClients(
   requestedIds?: readonly string[],
 ): Promise<readonly McpClientTarget[]> {

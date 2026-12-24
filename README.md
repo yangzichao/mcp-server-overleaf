@@ -209,7 +209,9 @@ Two things are needed, both from the browser:
 
 The token is written to `~/.config/overleaf-mcp/projects.json` at mode 600 and nowhere
 else. The server finds that file on its own, so no client configuration holds the secret,
-a path to it, or any environment variable. Clients are registered with an absolute Node
+a path to it, or any environment variable. The exception is a shell that sets
+`XDG_CONFIG_HOME`: a desktop application does not see that setting, so the clients are given
+the file's path, and still not the token. Clients are registered with an absolute Node
 path and an absolute entry point rather than `npx`, because a desktop application starts
 with a much smaller PATH than a terminal.
 
@@ -226,7 +228,13 @@ printf '%s' "$OVERLEAF_TOKEN" | npx --yes mcp-server-overleaf@0.6.4 setup \
 
 `--clients claude-code,codex` limits which clients are touched, and `--clients none`
 writes the configuration without registering anything. Run it again to add another
-project or to replace an expired token; the previous file is kept alongside it.
+project or to replace an expired token; the previous file is kept alongside it. The project
+used when a request names none stays the same.
+
+Setup never replaces a file it cannot read. When `projects.json` is damaged, or a client's
+configuration holds comments, it leaves the file alone, says so, and prints the entry to add
+by hand. Without `--yes`, it asks before replacing a server a client already has; with
+`--token-stdin` it cannot ask, so it leaves that registration as it is.
 
 ## Find it in the MCP registry
 
@@ -426,6 +434,10 @@ the port could otherwise read and rewrite the user's papers. `--allow-anonymous`
 this and should only be used when the port is genuinely unreachable from outside the
 machine. Do not pass it to work around a missing token.
 
+A request is accepted only when it is addressed to localhost or to the address given with
+`--host`. To reach the server from another machine, for example with `--host 0.0.0.0`, list
+the names or addresses clients use in `OVERLEAF_MCP_HTTP_ALLOWED_HOSTS`.
+
 Over HTTP, the server can ask you to confirm an invitation or more access only on protocol
 revision 2026-07-28. On a 2025 revision it answers each request on its own and cannot ask
 back, so `manage_project` refuses to invite or give more access and points to the Share menu.
@@ -563,6 +575,8 @@ builds, so a broken document can be published if you do not check first.
 | `OVERLEAF_MCP_COMPILE_TIMEOUT_MS` | Compile timeout. Must be a positive integer. |
 | `OVERLEAF_MCP_HTTP_AUTH_TOKEN` | Bearer token required by `--http`. |
 | `OVERLEAF_MCP_HTTP_PORT` | Port for `--http`. `--port` overrides it. |
+| `OVERLEAF_MCP_HTTP_HOST` | Address `--http` listens on. Default `127.0.0.1`. `--host` overrides it. |
+| `OVERLEAF_MCP_HTTP_ALLOWED_HOSTS` | Comma-separated names or addresses other machines use for this one, for `--http` beyond loopback. |
 | `OVERLEAF_SESSION_COOKIE` | Overleaf session cookie. Turns on the [review and web tools](docs/tracked-changes.md), and is enough on its own without Git integration. |
 | `OVERLEAF_SESSION_COOKIE_FILE` | Absolute path to a file holding the same value. Preferred over the variable. |
 | `OVERLEAF_WEB_BASE_URL` | Overleaf's web address for those tools. Default `https://www.overleaf.com`. |

@@ -1,3 +1,4 @@
+import { NO_CLIENTS, supportedClientIds } from "./clients/collectAvailableClients.js";
 import { SetupError } from "./setupError.js";
 
 interface RequestedProject {
@@ -45,6 +46,19 @@ function requireValue(argv: readonly string[], index: number, flag: string): str
   return value;
 }
 
+function parseClientIds(value: string): readonly string[] {
+  const clientIds = value
+    .split(",")
+    .map((identifier) => identifier.trim())
+    .filter(Boolean);
+  const knownIds = [...supportedClientIds(), NO_CLIENTS];
+  const unknownId = clientIds.find((identifier) => !knownIds.includes(identifier));
+  if (unknownId !== undefined) {
+    throw new SetupError(`There is no client called "${unknownId}". Choose from ${knownIds.join(", ")}.`);
+  }
+  return clientIds;
+}
+
 export function parseSetupOptions(argv: readonly string[]): SetupOptions {
   const projects: RequestedProject[] = [];
   let serverName = "overleaf";
@@ -64,10 +78,7 @@ export function parseSetupOptions(argv: readonly string[]): SetupOptions {
         index += 1;
         break;
       case "--clients":
-        clientIds = requireValue(argv, index + 1, "--clients")
-          .split(",")
-          .map((identifier) => identifier.trim())
-          .filter(Boolean);
+        clientIds = parseClientIds(requireValue(argv, index + 1, "--clients"));
         index += 1;
         break;
       case "--token-stdin":

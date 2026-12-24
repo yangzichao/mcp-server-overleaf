@@ -5,6 +5,7 @@ import { publishToOverleaf } from "../../workflow/publishToOverleaf.js";
 import { projectArgument } from "../projectArgument.js";
 import { WRITES_TO_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult, truncateForModel } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 
 /**
  * What a refused push asks of the model. A conflict is the user's to settle: the two versions
@@ -29,7 +30,7 @@ export function registerPushChangesTool(server: McpServer, context: ToolContext)
         "Before pushing, the server re-checks Overleaf and rebases onto whatever collaborators pushed in the meantime. If two edits touch the same lines the push is refused, both versions are reported, and no local work is lost: nothing is overwritten and no winner is chosen. " +
         "commitMessage labels the one commit made from the pending edits; commits already waiting from an earlier refused push keep their own messages and go out with it. Only the chosen project is pushed. " +
         "Returns the new commit hash and the diff that was published, or reports that there was nothing to push.",
-      inputSchema: z.object({
+      inputSchema: toolInput({
         project: projectArgument,
         commitMessage: z
           .string()

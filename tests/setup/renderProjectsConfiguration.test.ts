@@ -44,4 +44,41 @@ describe("renderProjectsConfiguration", () => {
       gitToken: "olp_first",
     });
   });
+
+  it("keeps the only project as the default when another one is added", () => {
+    const existing = renderProjectsConfiguration([paper]);
+    expect(renderProjectsConfiguration([thesis], existing).defaultProject).toBe("paper");
+  });
+
+  it("keeps the chosen default when a project is added or registered again", () => {
+    const existing = { ...renderProjectsConfiguration([paper, thesis]), defaultProject: "thesis" };
+    expect(renderProjectsConfiguration([paper], existing).defaultProject).toBe("thesis");
+  });
+
+  it("keeps a project called default as the default", () => {
+    const existing = {
+      projects: {
+        default: { projectId: "66c3d4e5f6a7b8c9d0e1f2a3", gitToken: "olp_older" },
+        other: { projectId: "67d4e5f6a7b8c9d0e1f2a3b4", gitToken: "olp_older" },
+      },
+    };
+    expect(renderProjectsConfiguration([paper], existing).defaultProject).toBe("default");
+  });
+
+  it("renames a project registered again under another name, since the server refuses two", () => {
+    const existing = {
+      defaultProject: "paper",
+      projects: {
+        paper: { name: "My paper", projectId: paper.overleafProjectId.toUpperCase(), gitToken: "olp_older" },
+        thesis: { projectId: thesis.overleafProjectId, gitToken: "olp_first" },
+      },
+    };
+    expect(renderProjectsConfiguration([{ ...paper, projectName: "journal" }], existing)).toEqual({
+      defaultProject: "journal",
+      projects: {
+        journal: { name: "My paper", projectId: paper.overleafProjectId, gitToken: "olp_first" },
+        thesis: { projectId: thesis.overleafProjectId, gitToken: "olp_first" },
+      },
+    });
+  });
 });

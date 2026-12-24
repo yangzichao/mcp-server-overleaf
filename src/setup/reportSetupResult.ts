@@ -1,18 +1,22 @@
 import type { ClientRegistrationOutcome, McpServerLaunchSpecification } from "./clients/mcpClientTarget.js";
+import { describeManualEntry } from "./clients/mcpServerEntry.js";
 import { writeLine } from "./prompts/consolePrompt.js";
+import type { SetupError } from "./setupError.js";
 
 export function reportManualConfiguration(launch: McpServerLaunchSpecification): void {
   writeLine();
   writeLine("No supported client was found on this computer, so nothing was registered.");
   writeLine("Add this to the MCP configuration of the client you use:");
   writeLine();
-  writeLine(
-    JSON.stringify(
-      { mcpServers: { [launch.serverName]: { command: launch.command, args: launch.args } } },
-      null,
-      2,
-    ),
-  );
+  writeLine(describeManualEntry(launch));
+}
+
+/** Setup did not do all it was asked to, so it also exits with a failure. */
+export function reportFailedRegistrations(failures: readonly SetupError[]): void {
+  for (const failure of failures) {
+    process.stderr.write(`\nsetup: ${failure.message}\n${failure.remedy ? `${failure.remedy}\n` : ""}`);
+    process.exitCode = 1;
+  }
 }
 
 export function reportRegistrations(

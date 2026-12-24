@@ -23,6 +23,13 @@ const configurationSchema = z
   })
   .strict();
 
+/** The file as it is written, before its token files are read. */
+export type ProjectsFileContents = z.infer<typeof configurationSchema>;
+
+export function parseProjectsFileContents(contents: unknown): ProjectsFileContents | undefined {
+  return configurationSchema.safeParse(contents).data;
+}
+
 export interface ProjectFileConfiguration {
   readonly projects: RegisteredOverleafProject[];
   readonly defaultProject?: string;
@@ -54,7 +61,7 @@ export function loadProjectConfigurationFile(
     throw new ConfigurationError("OVERLEAF_PROJECTS_CONFIG must be an absolute path.");
   let parsed: z.infer<typeof configurationSchema>;
   try {
-    parsed = configurationSchema.parse(JSON.parse(readFileSync(filePath, "utf8")));
+    parsed = configurationSchema.parse(JSON.parse(readFileSync(filePath, "utf8").replace(/^\uFEFF/, "")));
   } catch {
     // JSON and schema diagnostics can include the secret-bearing input.
     throw new ConfigurationError(

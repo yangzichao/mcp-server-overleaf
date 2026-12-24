@@ -7,6 +7,7 @@ import { requireArgument, runSelectedOperation, type ToolOperation } from "../ac
 import { projectArgument } from "../projectArgument.js";
 import { EDITS_LOCAL_CLONE } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext, textResult } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { expectedRevisionArgument } from "./editFileArguments.js";
 import { appendToFileEdit } from "./edits/appendToFileEdit.js";
 import { replaceSectionEdit } from "./edits/replaceSectionEdit.js";
@@ -15,7 +16,7 @@ import { writeWholeFileEdit } from "./edits/writeWholeFileEdit.js";
 
 const EDIT_ACTIONS = ["replace_text", "replace_section", "write", "append"] as const;
 
-const editFileInput = z.object({
+const editFileInput = toolInput({
   project: projectArgument,
   action: z
     .enum(EDIT_ACTIONS)

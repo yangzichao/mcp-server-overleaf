@@ -25,7 +25,11 @@ as part of the first-release setup in [the release guide](docs/releasing.md).
 - The package installs without lifecycle scripts. Dependency versions are locked in
   `npm-shrinkwrap.json`; release verification installs and tests that actual package.
 - LaTeX compilation invokes locally installed tools. Only compile projects you trust;
-  this server is not an operating-system sandbox for hostile TeX projects.
+  this server is not an operating-system sandbox for hostile TeX projects. latexmk runs a
+  `latexmkrc` in the project as code, so anyone who can edit the project can run commands on
+  this computer when it is compiled here; compiling on Overleaf's servers avoids that. The
+  server withholds its own `OVERLEAF_*` variables from the compiler and removes its
+  credentials from the compile report, but TeX can still read files this account can read.
 
 Provenance establishes which source and workflow produced a package. It does not prove
 that the code has no vulnerabilities or that an external Overleaf service is available.

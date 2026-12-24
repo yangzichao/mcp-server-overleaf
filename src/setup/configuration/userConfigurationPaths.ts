@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from "node:path";
 import { SetupError } from "../setupError.js";
 
 /** Matches where the server already looks for a per-user `projects.json`. */
-export function userConfigurationDirectory(environment: NodeJS.ProcessEnv = process.env): string {
+function userConfigurationDirectory(environment: NodeJS.ProcessEnv = process.env): string {
   const configurationRoot =
     environment.XDG_CONFIG_HOME?.trim() ||
     (process.platform === "win32" ? environment.APPDATA?.trim() : undefined) ||
@@ -21,6 +21,21 @@ export function userConfigurationDirectory(environment: NodeJS.ProcessEnv = proc
  */
 export function projectsConfigurationFilePath(environment: NodeJS.ProcessEnv = process.env): string {
   return resolve(userConfigurationDirectory(environment), "projects.json");
+}
+
+/**
+ * What a client has to pass for the server to find that file. A desktop application does not see
+ * an XDG_CONFIG_HOME exported by the shell setup runs in, and its server would look in
+ * ~/.config instead.
+ */
+export function launchEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+): Readonly<Record<string, string>> {
+  const { XDG_CONFIG_HOME: _shellSetting, ...withoutShellSetting } = environment;
+  const filePath = projectsConfigurationFilePath(environment);
+  return filePath === projectsConfigurationFilePath(withoutShellSetting)
+    ? {}
+    : { OVERLEAF_PROJECTS_CONFIG: filePath };
 }
 
 /** Where a client-launchable copy of the server is kept when the running one is disposable. */

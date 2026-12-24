@@ -2,11 +2,11 @@ import { spawn } from "node:child_process";
 import { request } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { loadHttpTransportConfiguration } from "../../src/config/httpTransportConfiguration.js";
-import { ConfigurationError } from "../../src/config/serverConfiguration.js";
-import { serverEntryPoint, serverWorkingDirectory } from "../support/serverUnderTest.js";
-import { FakeOverleafRemote } from "./fakeOverleafRemote.js";
-import { httpTestToken, McpHttpClient } from "./support/mcpHttpClient.js";
+import { loadHttpTransportConfiguration } from "../../../src/config/httpTransportConfiguration.js";
+import { ConfigurationError } from "../../../src/config/serverConfiguration.js";
+import { serverEntryPoint, serverWorkingDirectory } from "../../support/serverUnderTest.js";
+import { FakeOverleafRemote } from "../fakeOverleafRemote.js";
+import { httpTestToken, McpHttpClient } from "../support/mcpHttpClient.js";
 
 const bearerToken = httpTestToken;
 

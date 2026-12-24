@@ -5,6 +5,7 @@ import { runSelectedOperation, type ToolOperation } from "../actions/toolOperati
 import { projectArgument } from "../projectArgument.js";
 import { WRITES_TO_OVERLEAF } from "../toolAnnotations.js";
 import { runToolSafely, type ToolContext } from "../toolContext.js";
+import { toolInput } from "../toolInput.js";
 import { REVIEW_DOCUMENT_PATH } from "./reviewPathArgument.js";
 import { acceptTrackedChangesAction } from "./suggestionActions/acceptTrackedChangesAction.js";
 import { chooseSuggestionForm } from "./suggestionActions/chooseSuggestionForm.js";
@@ -14,7 +15,7 @@ import { suggestRewrite } from "./suggestionActions/suggestRewriteAction.js";
 
 const SUGGESTION_ACTIONS = ["suggest", "accept", "reject"] as const;
 
-const manageTrackedChangesInput = z.object({
+const manageTrackedChangesInput = toolInput({
   project: projectArgument,
   action: z
     .enum(SUGGESTION_ACTIONS)

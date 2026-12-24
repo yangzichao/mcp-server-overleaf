@@ -21,9 +21,11 @@ const valueCharacter = fc.constantFrom(
   "/",
 );
 const anyValue = fc.string({ unit: valueCharacter, maxLength: 12 });
+const startsComment = (value: string) => value.startsWith("#") || /\s#/.test(value);
 const bareValue = anyValue.filter(
   (value) =>
     value === value.trim() &&
+    !startsComment(value) &&
     !(value.length >= 2 && value[0] === value.at(-1) && (value[0] === '"' || value[0] === "'")),
 );
 
