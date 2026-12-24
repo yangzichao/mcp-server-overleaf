@@ -2,37 +2,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 import { redactSecrets } from "../config/secretRedaction.js";
+import { gitEnvironment, withOverriddenConfiguration } from "./gitProcessSettings.js";
 
 const execFileAsync = promisify(execFile);
-
-/**
- * Feeds the Overleaf token to git through a credential helper that reads it from
- * the child process environment. The token therefore never appears in argv (visible
- * to every process on the machine via `ps`) and is never written into `.git/config`.
- */
-const CREDENTIAL_HELPER_SHELL_SNIPPET =
-  '!f() { test "$1" = get && echo username=git && echo "password=$OVERLEAF_GIT_TOKEN"; }; f';
-
-/**
- * Configuration this server must own rather than inherit.
- *
- * `GIT_CONFIG_NOSYSTEM` below only silences `/etc/gitconfig`; the user's own
- * `~/.gitconfig` still applies to every command we run. Two settings there break this
- * server outright. `commit.gpgsign=true` makes the commit inside push_changes fail with
- * "gpg failed to sign the data", or block on a passphrase prompt no MCP client can
- * answer. A global `core.hooksPath` runs someone's hooks against a clone they have never
- * seen, and a non-zero hook refuses the commit.
- *
- * The rest of the user's global configuration is deliberately left alone, because an
- * `http.proxy` or `url.*.insteadOf` they need to reach Overleaf at all also lives there.
- */
-const OVERRIDDEN_GIT_CONFIGURATION = [
-  "credential.helper=",
-  `credential.helper=${CREDENTIAL_HELPER_SHELL_SNIPPET}`,
-  "core.askPass=",
-  "commit.gpgsign=false",
-  "core.hooksPath=",
-] as const;
 
 export interface GitCommandResult {
   readonly stdout: string;
@@ -59,21 +31,8 @@ export interface RunGitCommandOptions {
   readonly timeoutMs?: number;
   /** Return the failure instead of throwing, for commands where a non-zero exit is meaningful. */
   readonly tolerateFailure?: boolean;
-}
-
-function withOverriddenConfiguration(args: readonly string[]): string[] {
-  return [...OVERRIDDEN_GIT_CONFIGURATION.flatMap((setting) => ["-c", setting]), ...args];
-}
-
-function gitEnvironment(overleafGitToken: string): NodeJS.ProcessEnv {
-  return {
-    ...process.env,
-    OVERLEAF_GIT_TOKEN: overleafGitToken,
-    GIT_TERMINAL_PROMPT: "0",
-    GIT_ASKPASS: "",
-    GIT_CONFIG_NOSYSTEM: "1",
-    LC_ALL: "C",
-  };
+  /** Written to Git's standard input, for commands that read a list of paths there. */
+  readonly standardInput?: string;
 }
 
 /**
@@ -98,12 +57,14 @@ export async function runGitCommand(options: RunGitCommandOptions): Promise<GitC
   const { workingDirectory, args, overleafGitToken, timeoutMs = 120_000, tolerateFailure = false } = options;
 
   try {
-    const { stdout, stderr } = await execFileAsync("git", withOverriddenConfiguration(args), {
+    const running = execFileAsync("git", withOverriddenConfiguration(args), {
       cwd: workingDirectory,
       timeout: timeoutMs,
       maxBuffer: 32 * 1024 * 1024,
       env: gitEnvironment(overleafGitToken),
     });
+    if (options.standardInput !== undefined) running.child.stdin?.end(options.standardInput);
+    const { stdout, stderr } = await running;
     return {
       stdout: redactSecrets(stdout, [overleafGitToken]),
       stderr: redactSecrets(stderr, [overleafGitToken]),

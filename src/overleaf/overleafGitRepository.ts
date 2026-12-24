@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
 import { assertRealPathInsideRepository } from "./assertRealPathInsideRepository.js";
@@ -6,38 +7,27 @@ import {
   configureSparseCheckout,
   materializeFullCheckout,
 } from "./checkout/sparseCheckout.js";
+import { cloneProject } from "./clone/cloneProject.js";
+import { keepCloneSettings } from "./clone/cloneSettings.js";
+import { isRebaseInProgress, runMarkedRebase, undoInterruptedRebase } from "./clone/interruptedRebase.js";
+import { writeLocalExcludes } from "./clone/neverPublishedFiles.js";
+import { removeCloneWithoutCommits } from "./clone/removeCloneWithoutCommits.js";
 import { type GitCommandResult, runGitCommand, runGitCommandForBytes } from "./gitCommandRunner.js";
 import { ProjectHistory } from "./history/projectHistory.js";
 import { pendingProjectDiff } from "./pendingProjectDiff.js";
 import { resolvePathInsideRepository, UnsafeRepositoryPathError } from "./repositoryPaths.js";
+import { bringBackFilesLostToReset } from "./workingTree/diskSpelling/bringBackFilesLostToReset.js";
 import {
   NameSpelledOtherwiseOnDiskError,
   refuseNameSpelledOtherwiseOnDisk,
 } from "./workingTree/diskSpelling/refuseNameSpelledOtherwiseOnDisk.js";
+import { refuseNamesTheDiskMerges } from "./workingTree/diskSpelling/refuseNamesTheDiskMerges.js";
 import { isNothingAtPathError } from "./workingTree/isNothingAtPathError.js";
 import { ProjectDirectories } from "./workingTree/projectDirectories.js";
+import { findIgnoredPaths, refuseIgnoredPath } from "./workingTree/refuseIgnoredPath.js";
 import { requireFileShapedPath } from "./workingTree/requireFileShapedPath.js";
-
-/**
- * Junk that must never reach a co-author's project. Edits are committed with `git add
- * --all`, so anything the operating system or a stray local compile drops into the clone
- * would otherwise be published into someone's paper.
- *
- * This goes in `.git/info/exclude` rather than `.gitignore`, because `.gitignore` is a
- * tracked file and writing one would itself be a change pushed to Overleaf.
- */
-const NEVER_PUBLISH_PATTERNS = [
-  "# Written by mcp-server-overleaf. Local only; never pushed to Overleaf.",
-  ".DS_Store",
-  "Thumbs.db",
-  "*.aux",
-  "*.fdb_latexmk",
-  "*.fls",
-  "*.log",
-  "*.out",
-  "*.synctex.gz",
-  "",
-].join("\n");
+import { matchNamesOnDisk } from "./workingTree/unicodeNames/matchNamesOnDisk.js";
+import { hasOneSpelling, spellAsInProject } from "./workingTree/unicodeNames/spellAsInProject.js";
 
 export interface OverleafGitRepositoryOptions {
   readonly overleafProjectId: string;
@@ -53,8 +43,16 @@ class DetachedHeadError extends Error {}
 
 export class BinaryFileError extends Error {}
 
+class NotUtf8Error extends Error {}
+
 /** Enough of a file to catch a NUL byte in any real binary format. */
 const BINARY_SNIFF_BYTES = 8192;
+
+export type PushResult = {
+  /** "unconfirmed" when the push failed and Overleaf could not be asked what it holds now. */
+  readonly outcome: "pushed" | "rejected" | "unconfirmed";
+  readonly report: string;
+};
 
 export interface RemoteDivergence {
   readonly branchName: string;
@@ -83,7 +81,7 @@ export class OverleafGitRepository {
 
   private git(
     args: readonly string[],
-    options: { tolerateFailure?: boolean; timeoutMs?: number } = {},
+    options: { tolerateFailure?: boolean; timeoutMs?: number; standardInput?: string } = {},
   ): Promise<GitCommandResult> {
     return runGitCommand({
       workingDirectory: this.options.repositoryDirectory,
@@ -102,38 +100,31 @@ export class OverleafGitRepository {
     }
   }
 
-  /** Clones the project on first use; afterwards this is a cheap no-op. */
+  /** Clones the project on first use; afterwards this only brings the clone's settings up to date. */
   async ensureCloned(): Promise<void> {
-    if (await this.directoryExists(`${this.options.repositoryDirectory}/.git`)) {
-      await this.git(["remote", "set-url", "origin", this.remoteUrl]);
-      await this.writeLocalExcludes();
-      await this.configureCheckout();
-      return;
+    const { repositoryDirectory } = this.options;
+    await removeCloneWithoutCommits(repositoryDirectory, (args, options) => this.git(args, options));
+    if (!(await this.directoryExists(`${repositoryDirectory}/.git`))) {
+      await cloneProject({
+        remoteUrl: this.remoteUrl,
+        repositoryDirectory,
+        overleafGitToken: this.options.overleafGitToken,
+        textOnly: this.options.checkoutMode === "text-only",
+      });
     }
-
-    await mkdir(dirname(this.options.repositoryDirectory), { recursive: true });
-    await runGitCommand({
-      workingDirectory: dirname(this.options.repositoryDirectory),
-      args: [
-        "clone",
-        ...(this.options.checkoutMode === "text-only" ? ["--sparse"] : []),
-        this.remoteUrl,
-        this.options.repositoryDirectory,
-      ],
-      overleafGitToken: this.options.overleafGitToken,
-      timeoutMs: 300_000,
+    await keepCloneSettings((args) => this.git(args), {
+      "remote.origin.url": this.remoteUrl,
+      "user.name": this.options.commitAuthorName,
+      "user.email": this.options.commitAuthorEmail,
     });
-
-    await this.git(["config", "user.name", this.options.commitAuthorName]);
-    await this.git(["config", "user.email", this.options.commitAuthorEmail]);
-    await this.writeLocalExcludes();
+    await undoInterruptedRebase(repositoryDirectory, (args, options) => this.git(args, options));
+    await writeLocalExcludes(repositoryDirectory);
+    await this.matchNamesOnDisk();
     await this.configureCheckout();
   }
 
-  private async writeLocalExcludes(): Promise<void> {
-    const excludePath = `${this.options.repositoryDirectory}/.git/info/exclude`;
-    await mkdir(dirname(excludePath), { recursive: true });
-    await writeFile(excludePath, NEVER_PUBLISH_PATTERNS, "utf8");
+  private async matchNamesOnDisk(): Promise<void> {
+    await matchNamesOnDisk(this.options.repositoryDirectory, (args) => this.git(args));
   }
 
   /** Overleaf hard-codes one branch: `main` for recent clones, `master` for older ones. */
@@ -145,10 +136,14 @@ export class OverleafGitRepository {
     // compare against a nonexistent `origin/HEAD` and quietly misreport the divergence,
     // which is the number the push decision rests on. Say so instead.
     if (branchName === "HEAD" || branchName === "") {
+      const { repositoryDirectory } = this.options;
       throw new DetachedHeadError(
-        `The clone at ${this.options.repositoryDirectory} is not on a branch. ` +
-          "Overleaf projects have exactly one branch, so this clone was changed outside this server. " +
-          "Delete the directory and let it be cloned again.",
+        (await isRebaseInProgress(repositoryDirectory))
+          ? `The clone at ${repositoryDirectory} is in the middle of a rebase. ` +
+              "Finish it there with git rebase --continue, or undo it with git rebase --abort, which keeps every local commit. Then call this tool again."
+          : `The clone at ${repositoryDirectory} is not on a branch, so it was changed outside this server. ` +
+              "Switch it back there with git switch main (master in an older project). " +
+              "If that fails, move the directory away and the project is cloned again; edits that were never pushed are only in that directory.",
       );
     }
     return branchName;
@@ -178,26 +173,26 @@ export class OverleafGitRepository {
   /** Replays local commits on top of whatever collaborators pushed. Aborts cleanly on conflict. */
   async rebaseOntoRemote(): Promise<{ succeeded: boolean; conflictReport: string }> {
     const branchName = await this.getBranchName();
-    // Never let a user's global autoStash setting move unpublished edits into a stash.
-    const result = await this.git(["-c", "rebase.autoStash=false", "rebase", `origin/${branchName}`], {
-      tolerateFailure: true,
-    });
-    const rebaseInProgress = await this.directoryExists(
-      `${this.options.repositoryDirectory}/.git/rebase-merge`,
-    );
-    const rebaseApplyInProgress = await this.directoryExists(
-      `${this.options.repositoryDirectory}/.git/rebase-apply`,
-    );
-
-    if (rebaseInProgress || rebaseApplyInProgress) {
+    const settings = [
+      // Never let a user's global autoStash setting move unpublished edits into a stash.
+      "rebase.autoStash=false",
+      // The hint says to run git rebase --continue, and the rebase is undone below.
+      "advice.mergeConflict=false",
+    ].flatMap((setting) => ["-c", setting]);
+    const result = await runMarkedRebase(this.options.repositoryDirectory, async () => {
+      const rebase = await this.git([...settings, "rebase", `origin/${branchName}`], {
+        tolerateFailure: true,
+      });
+      if (!(await isRebaseInProgress(this.options.repositoryDirectory))) return rebase;
       await this.git(["rebase", "--abort"]);
-      return { succeeded: false, conflictReport: `${result.stdout}\n${result.stderr}`.trim() };
+      return { ...rebase, exitCode: rebase.exitCode || 1 };
+    });
+    if (result.exitCode !== 0) {
+      const conflictReport = `${result.stdout}\n${result.stderr}`.trim() || "Git rebase failed.";
+      return { succeeded: false, conflictReport };
     }
-    return {
-      succeeded: result.exitCode === 0,
-      conflictReport:
-        result.exitCode === 0 ? "" : `${result.stdout}\n${result.stderr}`.trim() || "Git rebase failed.",
-    };
+    await this.matchNamesOnDisk();
+    return { succeeded: true, conflictReport: "" };
   }
 
   async listTrackedFiles(): Promise<string[]> {
@@ -284,9 +279,13 @@ export class OverleafGitRepository {
   }
 
   private async resolveContainedPathInAnySpelling(relativePath: string): Promise<string> {
-    const absolutePath = resolvePathInsideRepository(this.options.repositoryDirectory, relativePath);
-    await assertRealPathInsideRepository(this.options.repositoryDirectory, absolutePath);
-    return absolutePath;
+    const { repositoryDirectory } = this.options;
+    const absolutePath = resolvePathInsideRepository(repositoryDirectory, relativePath);
+    await assertRealPathInsideRepository(repositoryDirectory, absolutePath);
+    const gitPath = this.gitPathOf(absolutePath);
+    if (hasOneSpelling(gitPath)) return absolutePath;
+    const projectPaths = [...(await this.listTrackedFiles()), ...(await this.listUntrackedFiles())];
+    return resolvePathInsideRepository(repositoryDirectory, spellAsInProject(gitPath, projectPaths));
   }
 
   private gitPathOf(absolutePath: string): string {
@@ -298,6 +297,27 @@ export class OverleafGitRepository {
   }
 
   async readTextFile(relativePath: string): Promise<string> {
+    return (await this.readTextFileBytes(relativePath)).toString("utf8");
+  }
+
+  /**
+   * Text that an edit writes back. A file in an older encoding such as Latin-1 can be read well
+   * enough to look at, but each byte that is not UTF-8 decodes to the same replacement character,
+   * so writing the text back would lose every accented letter outside the edit as well.
+   */
+  async readTextFileToEdit(relativePath: string): Promise<string> {
+    const contents = await this.readTextFileBytes(relativePath);
+    if (!isUtf8(contents)) {
+      throw new NotUtf8Error(
+        `${relativePath} is not UTF-8 text; it is probably in an older encoding such as Latin-1. ` +
+          "Editing it here would destroy its accented letters, so nothing was changed. " +
+          "Convert the file to UTF-8 first, or replace it whole with edit_file (action write).",
+      );
+    }
+    return contents.toString("utf8");
+  }
+
+  private async readTextFileBytes(relativePath: string): Promise<Buffer> {
     await this.materializePathIfNeeded(relativePath);
     const absolutePath = await this.resolveClientPath(relativePath);
     await requireFileShapedPath(this.options.repositoryDirectory, relativePath, absolutePath);
@@ -316,7 +336,7 @@ export class OverleafGitRepository {
         `${relativePath} is a binary file, not text, so there is nothing readable to return.`,
       );
     }
-    return contents.toString("utf8");
+    return contents;
   }
 
   /**
@@ -361,12 +381,28 @@ export class OverleafGitRepository {
   }
 
   /** Bytes as they are, for figures and other binary files. */
-  async writeFileBytes(relativePath: string, content: Buffer): Promise<void> {
+  async writeFileBytes(relativePath: string, content: Buffer | string): Promise<void> {
     await this.materializePathIfNeeded(relativePath);
-    const absolutePath = await this.resolveClientPath(relativePath);
-    await requireFileShapedPath(this.options.repositoryDirectory, relativePath, absolutePath);
+    const absolutePath = await this.resolvePublishablePath(relativePath, "Nothing was written.");
     await mkdir(dirname(absolutePath), { recursive: true });
     await writeFile(absolutePath, content);
+  }
+
+  /** Where a file can be put so that the next push carries it. */
+  private async resolvePublishablePath(relativePath: string, outcome: string): Promise<string> {
+    const absolutePath = await this.resolveClientPath(relativePath);
+    await requireFileShapedPath(this.options.repositoryDirectory, relativePath, absolutePath);
+    await refuseIgnoredPath(
+      (args, options) => this.git(args, options),
+      this.gitPathOf(absolutePath),
+      outcome,
+    );
+    return absolutePath;
+  }
+
+  /** Which of these paths a push would leave out, in the spelling they were given in. */
+  async findIgnoredPaths(relativePaths: readonly string[]): Promise<Set<string>> {
+    return await findIgnoredPaths((args, options) => this.git(args, options), relativePaths);
   }
 
   /**
@@ -375,7 +411,7 @@ export class OverleafGitRepository {
    * files intact.
    */
   async restoreFileFromCommit(commitHash: string, relativePath: string): Promise<void> {
-    const gitPath = await this.toGitPath(relativePath);
+    const gitPath = this.gitPathOf(await this.resolvePublishablePath(relativePath, "Nothing was restored."));
     await this.git(["restore", `--source=${commitHash}`, "--worktree", "--", `:(literal)${gitPath}`]);
   }
 
@@ -401,11 +437,7 @@ export class OverleafGitRepository {
   }
 
   async writeTextFile(relativePath: string, content: string): Promise<void> {
-    await this.materializePathIfNeeded(relativePath);
-    const absolutePath = await this.resolveClientPath(relativePath);
-    await requireFileShapedPath(this.options.repositoryDirectory, relativePath, absolutePath);
-    await mkdir(dirname(absolutePath), { recursive: true });
-    await writeFile(absolutePath, content, "utf8");
+    await this.writeFileBytes(relativePath, content);
   }
 
   /**
@@ -437,15 +469,7 @@ export class OverleafGitRepository {
 
     // resolveClientPath contains a path that does not exist yet by checking its nearest
     // existing ancestor, so a symlinked directory cannot be used to move a file out.
-    const toAbsolutePath = await this.resolveClientPath(toRelativePath);
-    await requireFileShapedPath(this.options.repositoryDirectory, toRelativePath, toAbsolutePath);
-    const destination = this.gitPathOf(toAbsolutePath);
-    const ignored = await this.git(["check-ignore", "--quiet", "--", `./${destination}`], {
-      tolerateFailure: true,
-    });
-    if (ignored.exitCode === 0) throw new Error(`Git ignores ${destination}. Nothing was moved.`);
-    if (ignored.exitCode !== 1)
-      throw new Error(`Could not check Git ignore rules for ${destination}: ${ignored.stderr}`);
+    const toAbsolutePath = await this.resolvePublishablePath(toRelativePath, "Nothing was moved.");
     await mkdir(dirname(toAbsolutePath), { recursive: true });
     await rename(fromAbsolutePath, toAbsolutePath);
   }
@@ -467,8 +491,13 @@ export class OverleafGitRepository {
     }
   }
 
-  async getWorkingTreeStatus(): Promise<string[]> {
-    const { stdout } = await this.git(["status", "--porcelain"]);
+  /** One line for each changed file; a new folder is one line unless its files are asked for. */
+  async getWorkingTreeStatus(options: { filesInNewFolders?: boolean } = {}): Promise<string[]> {
+    const { stdout } = await this.git([
+      "status",
+      "--porcelain",
+      ...(options.filesInNewFolders ? ["--untracked-files=all"] : []),
+    ]);
     return stdout
       .split("\n")
       .map((line) => line.trimEnd())
@@ -493,12 +522,38 @@ export class OverleafGitRepository {
   }
 
   async getDiffBetweenCommits(fromCommit: string, toCommit: string): Promise<string> {
-    const { stdout } = await this.git(["diff", `${fromCommit}..${toCommit}`, "--"]);
+    const { stdout } = await this.git([
+      "diff",
+      "--no-ext-diff",
+      "--no-textconv",
+      `${fromCommit}..${toCommit}`,
+      "--",
+    ]);
     return stdout;
   }
 
+  /** The files among these paths, and inside them, that Overleaf held when last fetched. */
+  async listFilesInOverleaf(relativePath: string): Promise<string[]> {
+    const { stdout } = await this.git([
+      "ls-tree",
+      "-r",
+      "-z",
+      "--name-only",
+      `origin/${await this.getBranchName()}`,
+      "--",
+      await this.toGitPath(relativePath),
+    ]);
+    return stdout.split("\0").filter(Boolean);
+  }
+
+  /** Before anything is changed or published, since after it one of the two files is already gone. */
+  async requireDistinctNamesOnDisk(outcome: string): Promise<void> {
+    await refuseNamesTheDiskMerges(this.options.repositoryDirectory, await this.listTrackedFiles(), outcome);
+  }
+
   async stageAllAndCommit(commitMessage: string): Promise<{ committed: boolean; commitHash: string }> {
-    await this.git(["add", "--all"]);
+    // Without --sparse, Git refuses a new file whose extension text-only checkout does not cover.
+    await this.git(["add", "--all", ...((await this.hasTextOnlyCheckout()) ? ["--sparse"] : [])]);
     const stagedChanges = await this.git(["diff", "--cached", "--name-only"]);
     if (stagedChanges.stdout.trim() === "") {
       return { committed: false, commitHash: await this.getHeadCommitHash() };
@@ -521,20 +576,32 @@ export class OverleafGitRepository {
     const branchName = await this.getBranchName();
 
     await this.git(["reset", "--hard", `origin/${branchName}`]);
+    await this.matchNamesOnDisk();
+    await bringBackFilesLostToReset((args) => this.git(args));
     await this.git(["clean", "-fd"]);
     return { discardedCommits: commitsOnlyOnLocal };
   }
 
-  async pushToOverleaf(): Promise<{ succeeded: boolean; report: string }> {
+  /**
+   * Git exits with 0 once Overleaf has taken the commits, and moves origin's branch itself. After
+   * any other exit Overleaf is asked, because a connection can drop once the commits are in.
+   */
+  async pushToOverleaf(): Promise<PushResult> {
     const branchName = await this.getBranchName();
     const result = await this.git(["push", "origin", `${branchName}:${branchName}`], {
       tolerateFailure: true,
       timeoutMs: 300_000,
     });
     const report = `${result.stdout}\n${result.stderr}`.trim();
-    await this.fetchRemote();
-    const divergence = await this.describeRemoteDivergence();
-    return { succeeded: divergence.commitsOnlyOnLocal === 0, report };
+    if (result.exitCode === 0) return { outcome: "pushed", report };
+    try {
+      await this.fetchRemote();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return { outcome: "unconfirmed", report: `${report}\n${reason}`.trim() };
+    }
+    const { commitsOnlyOnLocal } = await this.describeRemoteDivergence();
+    return { outcome: commitsOnlyOnLocal === 0 ? "pushed" : "rejected", report };
   }
 
   async getRecentCommitLog(maxEntries: number): Promise<string> {

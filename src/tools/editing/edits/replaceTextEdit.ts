@@ -1,5 +1,6 @@
 import { replaceTextOccurrences } from "../../../latex/replaceTextOccurrences.js";
 import type { OverleafGitRepository } from "../../../overleaf/overleafGitRepository.js";
+import { withLineEndsOf } from "../../../text/lineEnds.js";
 import { requireFileRevision } from "../../reading/fileRevisions.js";
 import { EDITS_ARE_LOCAL_UNTIL_PUSHED } from "../editFileArguments.js";
 import { requireSnippetReplaced } from "./requireSnippetReplaced.js";
@@ -16,12 +17,12 @@ export async function replaceTextEdit(
   repository: OverleafGitRepository,
   edit: TextReplacement,
 ): Promise<string> {
-  const originalContent = await repository.readTextFile(edit.path);
+  const originalContent = await repository.readTextFileToEdit(edit.path);
   requireFileRevision(originalContent, edit.expectedRevision);
   const replacement = replaceTextOccurrences(
     originalContent,
-    edit.findText,
-    edit.replaceWith,
+    withLineEndsOf(originalContent, edit.findText),
+    withLineEndsOf(originalContent, edit.replaceWith),
     edit.replaceAll,
   );
   requireSnippetReplaced(edit.path, replacement);

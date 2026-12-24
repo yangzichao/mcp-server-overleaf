@@ -1,14 +1,21 @@
 import type { OverleafGitRepository } from "../overleaf/overleafGitRepository.js";
 
 export type PublishOutcome =
-  | { readonly status: "pushed"; readonly commitHash: string; readonly diff: string; readonly report: string }
+  | {
+      readonly status: "pushed";
+      readonly commitHash: string;
+      /** Undefined when the commits are in Overleaf and only the diff could not be made. */
+      readonly diff: string | undefined;
+      readonly report: string;
+    }
   | { readonly status: "nothing-to-push" }
   | {
       readonly status: "conflict-with-collaborator";
       readonly commitHash: string;
       readonly conflictReport: string;
     }
-  | { readonly status: "push-rejected"; readonly commitHash: string; readonly report: string };
+  | { readonly status: "push-rejected"; readonly commitHash: string; readonly report: string }
+  | { readonly status: "push-unconfirmed"; readonly commitHash: string; readonly report: string };
 
 /**
  * The second half of the safety contract: commit, then re-check Overleaf immediately
@@ -23,6 +30,7 @@ export async function publishToOverleaf(
   repository: OverleafGitRepository,
   commitMessage: string,
 ): Promise<PublishOutcome> {
+  await repository.requireDistinctNamesOnDisk("Nothing was pushed.");
   const { committed, commitHash } = await repository.stageAllAndCommit(commitMessage);
 
   if (!committed) {
@@ -50,14 +58,15 @@ export async function publishToOverleaf(
   const push = await repository.pushToOverleaf();
   const headAfterPush = await repository.getHeadCommitHash();
 
-  if (!push.succeeded) {
-    return { status: "push-rejected", commitHash: headAfterPush, report: push.report };
+  if (push.outcome !== "pushed") {
+    return { status: `push-${push.outcome}`, commitHash: headAfterPush, report: push.report };
   }
 
   return {
     status: "pushed",
     commitHash: headAfterPush,
-    diff: await repository.getDiffBetweenCommits(remoteBeforePush, headAfterPush),
+    // A failure here must not read as a failed push: the commits are already in Overleaf.
+    diff: await repository.getDiffBetweenCommits(remoteBeforePush, headAfterPush).catch(() => undefined),
     report: push.report,
   };
 }

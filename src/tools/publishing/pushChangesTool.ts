@@ -59,10 +59,18 @@ export function registerPushChangesTool(server: McpServer, context: ToolContext)
               throw new Error(
                 `Overleaf rejected the push. Local commits remain available for review and retry.\n\n${outcome.report}`,
               );
+            case "push-unconfirmed":
+              throw new Error(
+                "The connection to Overleaf failed during the push, so it is not known whether the changes arrived. " +
+                  "Local commits are kept. Call read_project (view status) once Overleaf answers again: " +
+                  `if it lists local commits not yet pushed, call push_changes again.\n\n${outcome.report}`,
+              );
             case "pushed":
               return textResult(
                 `Pushed to Overleaf as ${outcome.commitHash.slice(0, 10)}. The changes are now live in the Overleaf editor.\n\n` +
-                  truncateForModel(outcome.diff, 20_000),
+                  (outcome.diff === undefined
+                    ? "The diff of what was published could not be shown here; read_history has the commit."
+                    : truncateForModel(outcome.diff, 20_000)),
               );
           }
         }),

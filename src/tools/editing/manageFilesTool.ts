@@ -82,6 +82,7 @@ function buildFileActions(
   ) =>
     context.projectRegistry.withRepository(project, async (repository) => {
       await requireSynchronizedWithOverleaf(repository);
+      await repository.requireDistinctNamesOnDisk("Nothing was changed.");
       return textResult(await change(repository));
     });
 

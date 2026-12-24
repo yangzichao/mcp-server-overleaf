@@ -49,6 +49,18 @@ describe("text-only checkout", () => {
     expect(existsSync(clonePath("figure.png"))).toBe(false);
   });
 
+  it("publishes a new file whose extension it does not cover, and leaves the figures alone", async () => {
+    await client.call("edit_file", {
+      action: "write",
+      path: "figures/plot.tikz",
+      content: "\\draw (0,0);\n",
+    });
+    expect(await client.call("push_changes", { commitMessage: "Add a plot" })).toContain("Pushed");
+    expect(await remote.readPublishedFile("figures/plot.tikz")).toBe("\\draw (0,0);\n");
+    expect(await remote.readPublishedFile("figure.png")).toBe("\0unchanged image data");
+    expect(existsSync(clonePath("figure.png"))).toBe(false);
+  });
+
   it("expands for a skipped file without losing dirty text, and keeps expansion after restart", async () => {
     await client.call("edit_file", {
       action: "replace_text",
