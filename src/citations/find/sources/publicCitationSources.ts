@@ -27,8 +27,9 @@ import {
  * doi.org, arXiv and Crossref as they answer (checked 2026-11-22):
  *
  * - DOI content negotiation with `application/x-bibtex` answers for Crossref and DataCite
- *   DOIs. 404 means the DOI does not exist; 204 or 406 that its agency offers no BibTeX. An
- *   agency without content negotiation redirects to the work's web page instead.
+ *   DOIs. 404 from doi.org itself means the DOI does not exist; 404 from the agency it sent the
+ *   request to, 204 or 406 that the agency offers no BibTeX. An agency without content
+ *   negotiation redirects to the work's web page instead.
  * - The arXiv API answers in Atom, one request every three seconds.
  * - A Crossref search asks only for the fields an entry needs, which keeps the answer to a few
  *   kilobytes instead of carrying every work's reference list.
@@ -58,11 +59,13 @@ async function fetchDoiBibtex(
 ): Promise<DoiBibtexLookup> {
   try {
     const response = await request(`${endpoints.doiResolverUrl}/${encodeIdentifierPath(doi)}`, BIBTEX);
-    if (response.status === 404) return { outcome: "not-found", detail: "doi.org has no such DOI" };
-    if (response.status === 204 || response.status === 406) {
+    if (response.status === 404 && !response.redirected) {
+      return { outcome: "not-found", detail: "doi.org has no such DOI" };
+    }
+    if (response.status === 404 || response.status === 204 || response.status === 406) {
       return {
         outcome: "unavailable",
-        detail: `the DOI exists, but its registration agency offers no BibTeX for it (doi.org answered ${response.status})`,
+        detail: `the DOI exists, but its registration agency offers no BibTeX for it (it answered ${response.status})`,
       };
     }
     if (response.status !== 200) {

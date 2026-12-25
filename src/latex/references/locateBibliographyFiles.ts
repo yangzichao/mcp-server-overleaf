@@ -1,3 +1,4 @@
+import { isBibliographyFileOfTheDistribution } from "../includes/texDistributionFiles.js";
 import type { MissingProjectFile, VisitedSourceFile } from "../includes/walkIncludedFiles.js";
 import { directoryOf, findFirstExistingPath } from "../source/projectPaths.js";
 import { findBibliographyResources } from "./findBibliographySources.js";
@@ -19,7 +20,7 @@ export function locateBibliographyFiles(
       );
       if ("found" in lookup) {
         if (!files.includes(lookup.found)) files.push(lookup.found);
-      } else {
+      } else if (!isBibliographyFileOfTheDistribution(resource.fileName)) {
         missing.push({ written: resource.written, location: resource.location, tried: lookup.tried });
       }
     }

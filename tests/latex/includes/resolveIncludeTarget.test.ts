@@ -10,13 +10,14 @@ function importDirective(command: string, importDirectory: string, fileName: str
     importDirectory,
     importIsRelative: command.startsWith("sub"),
     alwaysAddsTexExtension: command.includes("include"),
+    isWithoutBraces: false,
     index: 0,
     length: 0,
   };
 }
 
 const PROJECT_FILES = new Set(["main.tex", "a.tex", "chapters/a.tex"]);
-const MAIN = { path: "main.tex", baseDirectory: "" };
+const MAIN = { path: "main.tex", baseDirectory: "", mainDirectory: "" };
 
 describe("resolveIncludeTarget", () => {
   it("finds an import in the project root, however the root is written", () => {
@@ -44,7 +45,7 @@ describe("resolveIncludeTarget", () => {
   });
 
   it("still tries the including file's own directory when the import's base is outside", () => {
-    const includer = { path: "chapters/one.tex", baseDirectory: "" };
+    const includer = { path: "chapters/one.tex", baseDirectory: "", mainDirectory: "" };
     expect(
       resolveIncludeTarget(importDirective("subimport", "../chapters", "a"), includer, PROJECT_FILES),
     ).toEqual({

@@ -1,4 +1,5 @@
-import { collectLatexDiagnostics } from "../../latex/collectLatexDiagnostics.js";
+import { collectLatexDiagnostics } from "../../latex/compileReport/collectLatexDiagnostics.js";
+import { describeDiagnostics } from "../../latex/compileReport/describeDiagnostics.js";
 import { explainCompileStatus, type OverleafCompileResult } from "../../overleaf/web/overleafCompile.js";
 
 /**
@@ -6,7 +7,6 @@ import { explainCompileStatus, type OverleafCompileResult } from "../../overleaf
  * errors and warnings from the log, in the same shape it uses for a local compile.
  */
 
-const MAXIMUM_REPORTED_WARNINGS = 15;
 const LOG_TAIL_LINES = 30;
 
 export interface SavedCompileOutput {
@@ -63,18 +63,10 @@ export function describeOverleafCompile(report: OverleafCompileReport): string {
   const diagnostics = collectLatexDiagnostics(
     [report.log, report.bibliographyLog].filter((log) => log !== undefined).join("\n"),
   );
-  const lines = [describeVerdict(report.result, diagnostics.errorLines.length)];
-
-  if (diagnostics.errorLines.length > 0) {
-    lines.push("", "errors:", ...diagnostics.errorLines.map((line) => `  ${line}`));
-  }
-  if (diagnostics.warningLines.length > 0) {
-    const reported = diagnostics.warningLines.slice(0, MAXIMUM_REPORTED_WARNINGS);
-    lines.push("", "warnings:", ...reported.map((line) => `  ${line}`));
-    if (diagnostics.warningLines.length > reported.length) {
-      lines.push(`  … and ${diagnostics.warningLines.length - reported.length} more`);
-    }
-  }
+  const lines = [
+    describeVerdict(report.result, diagnostics.errorLines.length),
+    ...describeDiagnostics(diagnostics),
+  ];
   const failed = report.result.status !== "success" || diagnostics.errorLines.length > 0;
   if (failed && report.log && diagnostics.errorLines.length === 0) {
     lines.push("", "end of log:", report.log.split("\n").slice(-LOG_TAIL_LINES).join("\n"));

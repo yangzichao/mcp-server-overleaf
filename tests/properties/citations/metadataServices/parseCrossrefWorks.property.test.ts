@@ -7,6 +7,8 @@ import { parseCrossrefSearchCandidates } from "../../../../src/citations/metadat
 const nonBlankText = fc
   .string({ unit: "grapheme", minLength: 1, maxLength: 20 })
   .filter((text) => text.trim() !== "");
+/** Titles are read without their markup, which has tests of its own. */
+const plainTitle = nonBlankText.filter((text) => !/[<&]/.test(text));
 const crossrefAuthor = fc.oneof(
   fc.record({ family: nonBlankText, given: nonBlankText }, { requiredKeys: ["family"] }),
   fc.record({ name: nonBlankText }),
@@ -15,8 +17,8 @@ const dateParts = fc.integer({ min: 1900, max: 2100 }).map((year) => ({ "date-pa
 const wellFormedWork = fc.record(
   {
     DOI: fc.stringMatching(/^10\.[0-9]{4,5}\/[a-z0-9.-]{1,10}$/),
-    title: nonBlankText.map((title) => [title]),
-    subtitle: nonBlankText.map((subtitle) => [subtitle]),
+    title: plainTitle.map((title) => [title]),
+    subtitle: plainTitle.map((subtitle) => [subtitle]),
     author: fc.array(crossrefAuthor, { maxLength: 3 }),
     issued: dateParts,
     published: dateParts,
@@ -26,8 +28,9 @@ const wellFormedWork = fc.record(
 type CrossrefWork = typeof wellFormedWork extends fc.Arbitrary<infer Work> ? Work : never;
 
 function expectedCandidate(work: CrossrefWork): SearchCandidate {
-  const [title = ""] = work.title;
-  const subtitle = work.subtitle?.[0];
+  const onOneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+  const title = onOneLine(work.title[0] ?? "");
+  const subtitle = onOneLine(work.subtitle?.[0] ?? "");
   return {
     doi: work.DOI,
     titles: subtitle ? [title, `${title}: ${subtitle}`] : [title],

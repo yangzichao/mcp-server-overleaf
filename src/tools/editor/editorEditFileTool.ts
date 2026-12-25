@@ -42,7 +42,7 @@ const editorEditFileInput = toolInput({
     .string()
     .optional()
     .describe(
-      "replace_section, required: title of the section to replace, as it appears in the sectioning command. Matched case-insensitively, with a substring fallback; read_project (view outline) lists the titles.",
+      "replace_section, required: title of the section to replace, as it appears in the sectioning command. Matched case-insensitively, with a substring fallback, and refused when several sections match; write a repeated title with the one above it, as in Study 2 > Results. read_project (view outline) lists the titles.",
     ),
   content: z
     .string()

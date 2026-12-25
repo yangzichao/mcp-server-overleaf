@@ -16,6 +16,8 @@ export interface IncludeDirective {
   readonly importIsRelative: boolean;
   /** \include always appends .tex; \input appends it only when the name has none. */
   readonly alwaysAddsTexExtension: boolean;
+  /** TeX's own form, `\input intro`, where a blank ends the name. */
+  readonly isWithoutBraces: boolean;
   readonly index: number;
   /** How many characters the whole directive spans in the source, from its backslash on. */
   readonly length: number;
@@ -28,6 +30,7 @@ export interface IncludeDirectiveScan {
 }
 
 const SIMPLE_INCLUDE_PATTERN = /\\(input|include|subfile)\s*\{([^{}]*)\}/g;
+const INPUT_WITHOUT_BRACES_PATTERN = /\\input[ \t]+([^\s{}\\%#$&~^"[\]]+)/g;
 const IMPORT_PATTERN =
   /\\(import|subimport|inputfrom|subinputfrom|includefrom|subincludefrom)\*?\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g;
 
@@ -38,11 +41,13 @@ function isBuiltFromMacros(writtenPath: string): boolean {
 /** Reads one match as a directive, or as a path no static check can follow. */
 function readDirective(
   match: RegExpMatchArray,
-  isImport: boolean,
+  form: "simple" | "import" | "without-braces",
 ): IncludeDirective | "built-from-macros" | null {
-  const command = match[1] ?? "input";
+  const isImport = form === "import";
+  const isWithoutBraces = form === "without-braces";
+  const command = isWithoutBraces ? "input" : (match[1] ?? "input");
   const importDirectory = isImport ? (match[2] ?? "").trim() : undefined;
-  const fileName = (match[isImport ? 3 : 2] ?? "").trim();
+  const fileName = (match[isImport ? 3 : isWithoutBraces ? 1 : 2] ?? "").trim();
   if (fileName === "") return null;
   if (isBuiltFromMacros(fileName) || isBuiltFromMacros(importDirectory ?? "")) return "built-from-macros";
   return {
@@ -51,6 +56,7 @@ function readDirective(
     importDirectory,
     importIsRelative: isImport && command.startsWith("sub"),
     alwaysAddsTexExtension: command.includes("include"),
+    isWithoutBraces,
     index: match.index ?? 0,
     length: match[0].length,
   };
@@ -60,8 +66,11 @@ export function findIncludeDirectives(source: ScannedSource): IncludeDirectiveSc
   const directives: IncludeDirective[] = [];
   let pathsBuiltFromMacros = 0;
   const matches = [
-    ...[...source.text.matchAll(SIMPLE_INCLUDE_PATTERN)].map((match) => readDirective(match, false)),
-    ...[...source.text.matchAll(IMPORT_PATTERN)].map((match) => readDirective(match, true)),
+    ...[...source.text.matchAll(SIMPLE_INCLUDE_PATTERN)].map((match) => readDirective(match, "simple")),
+    ...[...source.text.matchAll(IMPORT_PATTERN)].map((match) => readDirective(match, "import")),
+    ...[...source.text.matchAll(INPUT_WITHOUT_BRACES_PATTERN)].map((match) =>
+      readDirective(match, "without-braces"),
+    ),
   ];
   for (const directive of matches) {
     if (directive === "built-from-macros") pathsBuiltFromMacros += 1;
@@ -73,6 +82,7 @@ export function findIncludeDirectives(source: ScannedSource): IncludeDirectiveSc
 
 /** The directive as a reader would recognise it in the source. */
 export function describeIncludeDirective(directive: IncludeDirective): string {
+  if (directive.isWithoutBraces) return `\\${directive.command} ${directive.fileName}`;
   return directive.importDirectory === undefined
     ? `\\${directive.command}{${directive.fileName}}`
     : `\\${directive.command}{${directive.importDirectory}}{${directive.fileName}}`;

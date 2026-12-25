@@ -3,16 +3,19 @@ import { type KeyOccurrence, splitKeys } from "./keyOccurrence.js";
 
 /**
  * Labels and the commands that point at them, from LaTeX itself, amsmath, hyperref,
- * varioref, fancyref, cleveref and zref.
+ * varioref, fancyref, cleveref, zref and algorithm2e.
  */
 
-const LABEL_PATTERN = /\\(label|zlabel)\s*(?:\[[^[\]]*\]\s*)?\{([^{}]*)\}/g;
+const LABEL_PATTERN = /\\(label|zlabel|nllabel)\s*(?:\[[^[\]]*\]\s*)?\{([^{}]*)\}/g;
 /**
  * `label=` in the options of a code listing or a tcolorbox, which is a cross-reference
  * label there. Elsewhere, TikZ above all, `label=` is a node caption and labels nothing.
  */
 const LABELLED_OPTIONS_PATTERN =
   /\\(?:begin\s*\{(?:lstlisting|minted|tcolorbox)\}|lstinputlisting|inputminted)\s*\[((?:[^[\]{}]|\{[^{}]*\})*)\]/g;
+/** thmtools reads label= in a theorem's options, and so do other packages; enumitem's is a caption. */
+const ENVIRONMENT_OPTIONS_PATTERN =
+  /\\begin\s*\{([^{}]*)\}\s*(?:\{[^{}]*\}\s*)?\[((?:[^[\]{}]|\{[^{}]*\})*)\]/g;
 const OPTION_LABEL_PATTERN = /(?:^|,)\s*label\s*=\s*(?:\{([^{}]*)\}|([^,\s{}]+))/;
 
 const SINGLE_KEY_REFERENCE_COMMANDS = [
@@ -73,6 +76,17 @@ export function findLabels(source: ScannedSource): KeyOccurrence[] {
     }
   }
   return labels;
+}
+
+/**
+ * Keys that a label= option of some environment may define. Which packages read it as a label
+ * cannot be told from the source, so these only keep a `\ref` from being called undefined.
+ */
+export function findPossibleLabels(source: ScannedSource): string[] {
+  return [...source.text.matchAll(ENVIRONMENT_OPTIONS_PATTERN)].flatMap((match) => {
+    const option = OPTION_LABEL_PATTERN.exec(match[2] ?? "");
+    return splitKeys(option?.[1] ?? option?.[2] ?? "", false);
+  });
 }
 
 export function findReferences(source: ScannedSource): KeyOccurrence[] {

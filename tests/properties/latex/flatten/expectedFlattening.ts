@@ -29,6 +29,7 @@ function asIncludeDirective(directive: GeneratedDirective): IncludeDirective {
     importDirectory: isImport ? directive.importDirectory.trim() : undefined,
     importIsRelative: isImport && directive.command.startsWith("sub"),
     alwaysAddsTexExtension: directive.command.includes("include"),
+    isWithoutBraces: false,
     index: 0,
     length: 0,
   };
@@ -51,6 +52,7 @@ function isRestOfLineBlank(rest: readonly LinePiece[]): boolean {
 interface FileInProgress {
   readonly path: string;
   readonly baseDirectory: string;
+  readonly mainDirectory: string;
   readonly includeChain: readonly string[];
   line: number;
 }
@@ -67,7 +69,7 @@ class ExpectedFlattener {
 
   flatten(path: string, baseDirectory: string, includeChain: readonly string[]): string {
     const file = this.project.textFiles.get(path) as GeneratedFile;
-    const progress: FileInProgress = { path, baseDirectory, includeChain, line: 1 };
+    const progress: FileInProgress = { path, baseDirectory, mainDirectory: "", includeChain, line: 1 };
     let text = "";
     file.lines.forEach((line, lineIndex) => {
       if (line.kind === "opaque") {

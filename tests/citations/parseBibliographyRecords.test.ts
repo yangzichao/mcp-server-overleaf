@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { findArxivId, findDoi, findFirstAuthorFamilyName } from "../../src/citations/citationIdentifiers.js";
 import { parseFirstArxivEntry } from "../../src/citations/metadataServices/parseArxivFeed.js";
 import {
   type BibliographyRecord,
   parseBibliographyRecords,
 } from "../../src/citations/parseBibliographyRecords.js";
-import { titleSimilarity } from "../../src/citations/titleSimilarity.js";
 import { BIBTEX_READING_RULES } from "../../src/latex/bibliography/bibliographyReadingRules.js";
-
-function recordWith(fields: Record<string, string>): BibliographyRecord {
-  return {
-    key: "k",
-    entryType: "article",
-    location: { path: "refs.bib", line: 1 },
-    fields: new Map(Object.entries(fields)),
-  };
-}
 
 function readAsBibtex(text: string): BibliographyRecord[] {
   return parseBibliographyRecords([{ path: "refs.bib", text }], BIBTEX_READING_RULES);
@@ -68,55 +57,6 @@ describe("parseBibliographyRecords", () => {
       ["sale", { title: "50\\% \\" }],
       ["fine", { title: "Fine" }],
     ]);
-  });
-});
-
-describe("citation identifiers", () => {
-  it("finds a DOI in the doi field in any common spelling, or in a doi.org URL", () => {
-    expect(findDoi(recordWith({ doi: "https://doi.org/10.1145/3065386" }))).toBe("10.1145/3065386");
-    expect(findDoi(recordWith({ doi: "doi:10.1038/nature14539" }))).toBe("10.1038/nature14539");
-    expect(findDoi(recordWith({ url: "https://dx.doi.org/10.1000/xyz123" }))).toBe("10.1000/xyz123");
-    expect(findDoi(recordWith({ doi: "not a doi" }))).toBeUndefined();
-  });
-
-  it("finds an arXiv id in eprint, a URL, or the journal field", () => {
-    expect(findArxivId(recordWith({ eprint: "1706.03762", archiveprefix: "arXiv" }))).toBe("1706.03762");
-    expect(findArxivId(recordWith({ url: "https://arxiv.org/pdf/1706.03762v5.pdf" }))).toBe("1706.03762v5");
-    expect(findArxivId(recordWith({ journal: "arXiv preprint arXiv:hep-th/9901001" }))).toBe(
-      "hep-th/9901001",
-    );
-    expect(findArxivId(recordWith({ eprint: "1706.03762" }))).toBeUndefined();
-  });
-
-  it("takes the first author's family name in either name order", () => {
-    expect(findFirstAuthorFamilyName(recordWith({ author: "Vaswani, Ashish and others" }))).toBe("Vaswani");
-    expect(findFirstAuthorFamilyName(recordWith({ author: "Ashish Vaswani and Noam Shazeer" }))).toBe(
-      "Vaswani",
-    );
-  });
-});
-
-describe("titleSimilarity", () => {
-  it("ignores markup, accents, case and punctuation", () => {
-    expect(
-      titleSimilarity(
-        "{BERT}: Pre-training of Deep \\emph{Bidirectional} Transformers",
-        "BERT: pre-training of deep bidirectional transformers",
-      ),
-    ).toBe(1);
-    expect(titleSimilarity("Caf\\'{e} society", "Café Society")).toBe(1);
-  });
-
-  it("accepts a title with its subtitle left off, but not a different work", () => {
-    expect(
-      titleSimilarity(
-        "Deep residual learning for image recognition",
-        "Deep residual learning for image recognition: a study",
-      ),
-    ).toBe(1);
-    expect(
-      titleSimilarity("Deep residual learning for image recognition", "Generative adversarial networks"),
-    ).toBeLessThan(0.3);
   });
 });
 

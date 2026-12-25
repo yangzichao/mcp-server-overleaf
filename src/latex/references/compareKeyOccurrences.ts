@@ -32,10 +32,12 @@ export function findDuplicateDefinitions(
 export function findUndefinedUses(
   uses: readonly KeyOccurrence[],
   definedKeys: ReadonlySet<string>,
+  normalize: (key: string) => string = (key) => key,
 ): UndefinedKey[] {
   const definedByLowerCase = new Map([...definedKeys].map((key) => [key.toLowerCase(), key]));
+  const defined = new Set([...definedKeys].map(normalize));
   return [...groupByKey(uses, (key) => key).values()]
-    .filter((group) => !definedKeys.has(group[0]?.key ?? ""))
+    .filter((group) => !defined.has(normalize(group[0]?.key ?? "")))
     .map((group) => {
       const key = group[0]?.key ?? "";
       return {
@@ -50,6 +52,10 @@ export function findUndefinedUses(
 export function findUnusedDefinitions(
   definitions: readonly KeyOccurrence[],
   usedKeys: ReadonlySet<string>,
+  normalize: (key: string) => string = (key) => key,
 ): string[] {
-  return [...new Set(definitions.map((definition) => definition.key))].filter((key) => !usedKeys.has(key));
+  const used = new Set([...usedKeys].map(normalize));
+  return [...new Set(definitions.map((definition) => definition.key))].filter(
+    (key) => !used.has(normalize(key)),
+  );
 }

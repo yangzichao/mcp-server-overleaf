@@ -84,6 +84,8 @@ export class FakeMetadataServices {
   readonly dois = new Map<string, FakeWork>();
   /** What doi.org sends for a DOI asked for as BibTeX, exactly as given. */
   readonly doiBibtex = new Map<string, string>();
+  /** DOIs doi.org knows and hands to a registration agency that then answers 404. */
+  readonly doisUnknownToTheirAgency = new Set<string>();
   readonly arxivPapers = new Map<string, FakeArxivPaper>();
   /** What every Crossref search returns, best first. */
   searchResults: FakeCrossrefWork[] = [];
@@ -160,6 +162,10 @@ export class FakeMetadataServices {
   private answerDoi(doi: string, accept: string | undefined, response: ServerResponse): void {
     const work = this.dois.get(doi);
     const bibtex = this.doiBibtex.get(doi);
+    if (this.doisUnknownToTheirAgency.has(doi)) {
+      response.writeHead(302, { location: `${this.baseUrl}/agency/${doi}` }).end();
+      return;
+    }
     if (accept === CSL_JSON && work) {
       response.writeHead(200, { "content-type": CSL_JSON });
       response.end(JSON.stringify({ type: "article-journal", ...work }));

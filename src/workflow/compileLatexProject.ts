@@ -1,6 +1,7 @@
-import { mkdir } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 
-import { collectLatexDiagnostics } from "../latex/collectLatexDiagnostics.js";
+import { collectLatexDiagnostics } from "../latex/compileReport/collectLatexDiagnostics.js";
+import { createOutputFolders } from "./createOutputFolders.js";
 import { readFinalCompileLog } from "./readFinalCompileLog.js";
 import { runTexProgram, TexProgramNotFoundError, type TexProgramRun } from "./texPrograms/runTexProgram.js";
 
@@ -11,8 +12,6 @@ export interface CompileResult {
   readonly warningLines: string[];
   readonly tailOfLog: string;
 }
-
-const MAXIMUM_REPORTED_DIAGNOSTICS = 40;
 
 /**
  * Compiles the project with latexmk into a build directory outside the clone, so
@@ -25,7 +24,7 @@ export async function compileLatexProject(options: {
   timeoutMs: number;
 }): Promise<CompileResult> {
   const { repositoryDirectory, buildDirectory, mainTexFile, timeoutMs } = options;
-  await mkdir(buildDirectory, { recursive: true });
+  await createOutputFolders(join(repositoryDirectory, dirname(mainTexFile)), buildDirectory);
 
   const latexmkArguments = [
     "-pdf",
@@ -35,6 +34,9 @@ export async function compileLatexProject(options: {
     // The map from PDF positions to source lines, beside the PDF, for SyncTeX lookups.
     "-synctex=1",
     `-outdir=${buildDirectory}`,
+    // As Overleaf does: TeX runs in the main file's folder, so a paper kept in a folder finds its
+    // files, and latexmk still reads the project's own latexmkrc. It also drops the "./" below.
+    ...(basename(mainTexFile).startsWith("-") ? [] : ["-cd"]),
     // "./" prefixed, always. latexmk parses any argument starting with a dash as an
     // option, so a file called "-weird.tex" is otherwise rejected as an unknown option
     // rather than compiled, and a name shaped like an option never reaches the parser.
@@ -71,7 +73,7 @@ export async function compileLatexProject(options: {
   return {
     succeeded,
     mainTexFile,
-    errorLines: diagnostics.errorLines.slice(0, MAXIMUM_REPORTED_DIAGNOSTICS),
+    errorLines: diagnostics.errorLines,
     warningLines: diagnostics.warningLines,
     tailOfLog: combinedOutput.split("\n").slice(-40).join("\n"),
   };

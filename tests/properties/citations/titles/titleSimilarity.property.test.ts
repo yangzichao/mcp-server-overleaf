@@ -1,8 +1,10 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { normalizeTitleWords, titleSimilarity } from "../../../src/citations/titleSimilarity.js";
-import { latexTextWithLineBreaksAnywhere } from "../support/latexArbitraries.js";
+import { isSameWordSpelledDifferently } from "../../../../src/citations/titles/sameSpelling.js";
+import { titleSimilarity } from "../../../../src/citations/titles/titleSimilarity.js";
+import { normalizeTitleWords } from "../../../../src/citations/titles/titleWords.js";
+import { latexTextWithLineBreaksAnywhere } from "../../support/latexArbitraries.js";
 import { decoratedTitle, titleWord } from "./titleWordArbitraries.js";
 
 const anyTitle = fc.oneof(latexTextWithLineBreaksAnywhere, fc.string({ unit: "grapheme" }));
@@ -56,8 +58,10 @@ describe("titleSimilarity properties", () => {
   it("is 0 for titles that share no word", () => {
     fc.assert(
       fc.property(titleWords, titleWords, (left, right) => {
-        const leftWords = new Set(left.map((word) => word.toLowerCase()));
-        fc.pre(right.every((word) => !leftWords.has(word.toLowerCase())));
+        const isAlike = (one: string, other: string) =>
+          one === other || isSameWordSpelledDifferently(one, other);
+        fc.pre(!right.some((word) => left.some((other) => isAlike(word.toLowerCase(), other.toLowerCase()))));
+        fc.pre(left.join("").toLowerCase() !== right.join("").toLowerCase());
         expect(titleSimilarity(left.join(" "), right.join(" "))).toBe(0);
       }),
     );

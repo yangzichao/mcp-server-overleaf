@@ -4,12 +4,14 @@ import {
   type IncludeDirective,
 } from "../includes/findIncludeDirectives.js";
 import { resolveIncludeTarget } from "../includes/resolveIncludeTarget.js";
+import { isTexFileOfTheDistribution } from "../includes/texDistributionFiles.js";
 import {
   MAXIMUM_INCLUDE_DEPTH,
   type MissingProjectFile,
   type ProjectSourceReader,
 } from "../includes/walkIncludedFiles.js";
 import { maskLatexSource } from "../source/prepareLatexSource.js";
+import { directoryOf } from "../source/projectPaths.js";
 import { locationOf, type ScannedSource, type SourceLocation, scanSource } from "../source/scannedSource.js";
 import { beginInlinedFileMarker, endInlinedFileMarker, notInlinedMarker } from "./flattenMarkers.js";
 import { findInlinedRegion, type InlinedRegion } from "./inlinedRegion.js";
@@ -197,8 +199,12 @@ class DocumentFlattener {
   ): Promise<string> {
     const written = describeIncludeDirective(directive);
     const location = locationOf(file.scanned, directive.index);
-    const resolution = resolveIncludeTarget(directive, file, this.reader.projectFiles);
+    const includer = { ...file, mainDirectory: directoryOf(file.includeChain[0] ?? "") };
+    const resolution = resolveIncludeTarget(directive, includer, this.reader.projectFiles);
     if (resolution.path === undefined) {
+      if (isTexFileOfTheDistribution(directive.fileName)) {
+        return file.original.slice(directive.index, directive.index + directive.length);
+      }
       this.missingIncludes.push({ written, location, tried: resolution.tried });
       return this.leaveAsWritten(
         directive,
@@ -256,7 +262,7 @@ export async function flattenLatexDocument(
   const text = await flattener.flattenFile(
     rootPath,
     await flattener.readText(rootPath),
-    "",
+    directoryOf(rootPath),
     [rootPath],
     false,
   );

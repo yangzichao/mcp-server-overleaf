@@ -1,9 +1,9 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { findArxivId, findDoi } from "../../../../../src/citations/citationIdentifiers.js";
 import { arxivPaperEntry } from "../../../../../src/citations/find/arxiv/arxivPaperEntry.js";
 import type { ArxivPaperRecord } from "../../../../../src/citations/find/arxiv/parseArxivPaper.js";
 import { formatBibtexEntry } from "../../../../../src/citations/find/bibtex/bibtexEntry.js";
+import { findArxivId, findDoi } from "../../../../../src/citations/identifiers/findIdentifiers.js";
 import { parseBibliographyRecords } from "../../../../../src/citations/parseBibliographyRecords.js";
 import { anyReadingRules } from "../../../support/bibliographyArbitraries.js";
 

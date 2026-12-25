@@ -23,8 +23,8 @@ import {
  * doi.org, arXiv and Crossref as their documentation describes them:
  *
  * - DOI content negotiation with `application/vnd.citationstyles.csl+json` answers for
- *   Crossref, DataCite and mEDRA DOIs; 404 means the DOI does not exist, and 204 or 406 that
- *   its agency has no metadata in that form.
+ *   Crossref, DataCite and mEDRA DOIs; 404 from doi.org itself means the DOI does not exist, and
+ *   404 from the agency doi.org sent the request to, 204 or 406 that the agency has no metadata.
  * - arXiv's terms allow one request every three seconds over a single connection.
  * - Crossref's public pool allows one search a second and one request at a time; requests
  *   here are sequential and spaced, and carry no mailto because there is no address of the
@@ -44,11 +44,15 @@ async function lookupDoi(endpoints: CitationLookupEndpoints, doi: string): Promi
       `${endpoints.doiResolverUrl}/${encodeIdentifierPath(doi)}`,
       CSL_JSON,
     );
-    if (response.status === 404) return { outcome: "not-found", detail: "doi.org has no such DOI" };
+    if (response.status === 404 && !response.redirected) {
+      return { outcome: "not-found", detail: "doi.org has no such DOI" };
+    }
     if (response.status !== 200) {
       return {
         outcome: "unavailable",
-        detail: `doi.org answered ${response.status}, so the DOI's metadata could not be read`,
+        detail: response.redirected
+          ? `the DOI exists, but its registration agency answered ${response.status}, so its metadata could not be read`
+          : `doi.org answered ${response.status}, so the DOI's metadata could not be read`,
       };
     }
     const metadata = JSON.parse(response.body) as { title?: unknown; subtitle?: unknown };

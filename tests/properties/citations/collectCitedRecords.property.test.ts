@@ -47,27 +47,34 @@ describe("collectCitedRecords properties", () => {
           };
           const cited = await collectCitedRecords(inMemoryProject(files), "main.tex");
 
+          const isReadByBibtex = bibliographyCommand.startsWith("\\bibliography");
+          const asMatched = (key: string) => (isReadByBibtex ? key.toLowerCase() : key);
           const citedKeys = [
             ...new Set([...mainCitations, ...includedCitations].flatMap(([, keys]) => keys)),
           ];
           const firstEntryIndexByKey = new Map<string, number>();
           entryKeys.forEach((key, index) => {
-            if (!firstEntryIndexByKey.has(key)) firstEntryIndexByKey.set(key, index);
+            if (!firstEntryIndexByKey.has(asMatched(key))) firstEntryIndexByKey.set(asMatched(key), index);
           });
-          const expectedKeys = [
-            ...citedKeys.filter((key) => firstEntryIndexByKey.has(key)),
+          const citedOnce = [...new Set(citedKeys.map(asMatched))];
+          const expectedIndexes = [
+            ...citedOnce.filter((key) => firstEntryIndexByKey.has(key)),
             ...(citesEveryEntry
-              ? [...firstEntryIndexByKey.keys()].filter((key) => !citedKeys.includes(key))
+              ? [...firstEntryIndexByKey.keys()].filter((key) => !citedOnce.includes(key))
               : []),
-          ];
+          ].map((key) => firstEntryIndexByKey.get(key) ?? -1);
 
           expect(cited.bibliographyFiles).toEqual(["refs.bib"]);
           expect(cited.citesEveryEntry).toBe(citesEveryEntry);
           expect(cited.records.map((record) => [record.key, record.fields.get("title")])).toEqual(
-            expectedKeys.map((key) => [key, String(firstEntryIndexByKey.get(key))]),
+            expectedIndexes.map((index) => [entryKeys[index], String(index)]),
           );
-          expect(cited.allRecords.map((record) => record.key)).toEqual([...firstEntryIndexByKey.keys()]);
-          expect(cited.keysWithoutEntries).toEqual(citedKeys.filter((key) => !firstEntryIndexByKey.has(key)));
+          expect(cited.allRecords.map((record) => record.key)).toEqual(
+            [...firstEntryIndexByKey.values()].map((index) => entryKeys[index]),
+          );
+          expect(cited.keysWithoutEntries).toEqual(
+            citedKeys.filter((key) => !firstEntryIndexByKey.has(asMatched(key))),
+          );
         },
       ),
     );

@@ -1,4 +1,4 @@
-import { normalizeTitleWords } from "./titleSimilarity.js";
+import { normalizeTitleWords } from "../titles/titleWords.js";
 
 /**
  * Whether a registry's author list includes the family name a .bib entry gives. Both sides go

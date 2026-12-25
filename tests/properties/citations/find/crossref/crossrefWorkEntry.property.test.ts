@@ -1,11 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { findDoi } from "../../../../../src/citations/citationIdentifiers.js";
 import { formatBibtexEntry } from "../../../../../src/citations/find/bibtex/bibtexEntry.js";
 import {
   type CrossrefWork,
   crossrefWorkEntry,
 } from "../../../../../src/citations/find/crossref/crossrefWorkEntry.js";
+import { findDoi } from "../../../../../src/citations/identifiers/findIdentifiers.js";
 import { parseBibliographyRecords } from "../../../../../src/citations/parseBibliographyRecords.js";
 import { BIBTEX_READING_RULES } from "../../../../../src/latex/bibliography/bibliographyReadingRules.js";
 

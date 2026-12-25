@@ -14,7 +14,9 @@ export interface BibliographyResource {
   readonly location: SourceLocation;
 }
 
-const BIBTEX_PATTERN = /\\bibliography\s*\{([^{}]*)\}/g;
+/** With multibib, \newcites{S}{…} gives \citeS its own \bibliographyS; bibunits has the other two. */
+const BIBTEX_PATTERN =
+  /\\(?:bibliography(?!style|name|font|commentstyle)[A-Za-z]*|defaultbibliography)\s*\{([^{}]*)\}|\\putbib\s*\[([^[\]]*)\]/g;
 const BIBLATEX_PATTERN = /\\(addbibresource|addglobalbib|addsectionbib)\s*(?:(\[[^[\]]*\])\s*)?\{([^{}]*)\}/g;
 const BIBITEM_PATTERN = /\\bibitem\s*(?:\[[^[\]]*\]\s*)?\{([^{}]*)\}/g;
 
@@ -27,7 +29,7 @@ export function findBibliographyResources(source: ScannedSource): BibliographyRe
 
   for (const match of source.text.matchAll(BIBTEX_PATTERN)) {
     const written = match[0];
-    for (const name of splitKeys(match[1] ?? "", true)) {
+    for (const name of splitKeys(match[1] ?? match[2] ?? "", true)) {
       resources.push({
         fileName: name.toLowerCase().endsWith(".bib") ? name : `${name}.bib`,
         written,

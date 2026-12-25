@@ -10,6 +10,8 @@ const REQUEST_TIMEOUT_MS = 20_000;
 
 export interface MetadataResponse {
   readonly status: number;
+  /** Whether another address gave the answer, as a registration agency does for doi.org. */
+  readonly redirected: boolean;
   readonly body: string;
 }
 
@@ -19,7 +21,7 @@ export async function fetchMetadata(url: string, accept: string): Promise<Metada
     redirect: "follow",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  return { status: response.status, body: await response.text() };
+  return { status: response.status, redirected: response.redirected, body: await response.text() };
 }
 
 export function describeFailure(service: string, error: unknown): string {

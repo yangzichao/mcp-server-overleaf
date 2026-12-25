@@ -4,17 +4,19 @@ import type { IncludeDirective } from "./findIncludeDirectives.js";
 /**
  * Finds the project file an include directive means.
  *
- * TeX resolves `\input` against the directory it runs in, which on Overleaf is the project
- * root. The import package changes that for the files it pulls in, so each included file
- * carries the directory its own relative paths start from. Where the packages disagree in
- * edge cases, the including file's own directory is tried last, because a reader who wrote
- * `\input{intro}` next to `chapters/intro.tex` meant that file.
+ * TeX resolves `\input` against the directory it runs in. Overleaf runs latexmk with -cd, so that
+ * is the main file's own directory, usually the project root. The import package changes that for
+ * the files it pulls in, so each included file carries the directory its own relative paths start
+ * from. Where the packages disagree in edge cases, the including file's own directory is tried
+ * last, because a reader who wrote `\input{intro}` next to `chapters/intro.tex` meant that file.
  */
 
 export interface IncludingFile {
   readonly path: string;
-  /** The directory relative paths in this file resolve against: the root, or an import's directory. */
+  /** The directory relative paths in this file resolve against: the main file's, or an import's. */
   readonly baseDirectory: string;
+  /** Where TeX runs, and what \import's directory is relative to. */
+  readonly mainDirectory: string;
 }
 
 export type IncludeResolution =
@@ -29,7 +31,9 @@ function candidateFileNames(directive: IncludeDirective): string[] {
 
 function importedDirectories(directive: IncludeDirective, includer: IncludingFile): string[] {
   const writtenDirectory = directive.importDirectory ?? "";
-  const starts = directive.importIsRelative ? [includer.baseDirectory, directoryOf(includer.path)] : [""];
+  const starts = directive.importIsRelative
+    ? [includer.baseDirectory, directoryOf(includer.path)]
+    : [includer.mainDirectory, ""];
   return starts.flatMap((start) => joinProjectDirectory(start, writtenDirectory) ?? []);
 }
 

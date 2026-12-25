@@ -36,7 +36,7 @@ describe("checkProjectReferences", () => {
   it("reports an undefined reference and an undefined citation where they are used", async () => {
     const project = inMemoryProject({
       "main.tex":
-        "\\begin{document}\n\\label{a}\nSee \\eqref{b} and \\cite{Smith2020}.\n\\bibliography{refs}\n",
+        "\\begin{document}\n\\label{a}\nSee \\eqref{b} and \\cite{Smith2020}.\n\\addbibresource{refs.bib}\n",
       "refs.bib": "@article{smith2020,\n}\n",
     });
     const report = await checkProjectReferences(project, "main.tex");
