@@ -78,7 +78,7 @@
   over the limit are counted as "… and N more".
 - `sectionTitle` is refused when several sections match it, and the reply lists them. The first one
   used to be read or replaced without a word. `Study 2 > Results` names one of two sections called
-  Results.
+  Results, and each name in the reply can be passed as it is.
 - Sections are found when a title runs over two lines or follows a short title, and headings in
   comments, `\iffalse`, listings, macro definitions and the text after `\end{document}` are not
   sections. Replacing the last section keeps the environment around it.
