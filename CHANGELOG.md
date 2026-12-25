@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+This release fixes edits that were lost, sent to the wrong project or reported wrongly, and papers
+that the local compile and the checks misread. No tool or action is added or removed. Four kinds of
+call that used to go through are now refused, and the reply says what to do instead: an argument the
+tool does not have, a `sectionTitle` that matches several sections, a write to a path Git ignores,
+and an `edit_file` on a file that is not UTF-8.
 
 - Every tool refuses an argument it does not have, and names the ones it does. An unknown
   argument used to be dropped: a call that said `projectName` instead of `project` edited and
