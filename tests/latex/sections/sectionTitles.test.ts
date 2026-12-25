@@ -5,7 +5,10 @@ import {
   parseLatexSections,
   replaceSectionText,
 } from "../../../src/latex/parseLatexSections.js";
-import { describeSectionPath, findSectionsByTitle } from "../../../src/latex/sections/findSectionsByTitle.js";
+import {
+  describeSectionPlace,
+  findSectionsByTitle,
+} from "../../../src/latex/sections/findSectionsByTitle.js";
 
 function titlesOf(source: string): string[] {
   return parseLatexSections(source).map((section) => section.title);
@@ -79,9 +82,25 @@ describe("findSectionsByTitle", () => {
     expect(linesOf("Discussion")).toEqual([]);
   });
 
-  it("describes a section by the path that finds it", () => {
-    for (const section of sections) {
-      expect(findSectionsByTitle(sections, describeSectionPath(sections, section))).toContain(section);
+  it("names every section so that the name finds it alone", () => {
+    const repeated = parseLatexSections(
+      "\\section{Results}\n\\section{Study}\n\\subsection{Results}\n\\section{Results}\n\\section{Result}",
+    );
+    for (const all of [sections, repeated]) {
+      for (const section of all) {
+        expect(findSectionsByTitle(all, describeSectionPlace(all, section))).toEqual([section]);
+      }
     }
+  });
+
+  it("finds nothing when the lines are no longer those of the title", () => {
+    expect(linesOf("Study 2 > Results (lines 3-4)")).toEqual([]);
+  });
+
+  it("reads lines in parentheses as part of a title that has them", () => {
+    const listing = parseLatexSections("\\section{Listing (lines 9-12)}\n\\section{Listing}");
+    expect(findSectionsByTitle(listing, "Listing (lines 9-12)").map(({ startLine }) => startLine)).toEqual([
+      1,
+    ]);
   });
 });

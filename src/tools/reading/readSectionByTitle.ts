@@ -1,5 +1,5 @@
 import { extractSectionText, type LatexSection, parseLatexSections } from "../../latex/parseLatexSections.js";
-import { describeSectionPath, findSectionsByTitle } from "../../latex/sections/findSectionsByTitle.js";
+import { describeSectionPlace, findSectionsByTitle } from "../../latex/sections/findSectionsByTitle.js";
 import { truncateForModel } from "../toolContext.js";
 
 export function requireSectionByTitle(path: string, content: string, sectionTitle: string): LatexSection {
@@ -7,12 +7,10 @@ export function requireSectionByTitle(path: string, content: string, sectionTitl
   const [section, ...others] = findSectionsByTitle(sections, sectionTitle);
   if (section && others.length === 0) return section;
   if (section) {
-    const candidates = [section, ...others].map(
-      (entry) => `${describeSectionPath(sections, entry)} (lines ${entry.startLine}-${entry.endLine})`,
-    );
+    const candidates = [section, ...others].map((entry) => describeSectionPlace(sections, entry));
     throw new Error(
       `"${sectionTitle}" matches ${candidates.length} sections in ${path}, so none was chosen: ${candidates.join("; ")}. ` +
-        "Pass the whole title, with the titles of the sections around it when it repeats, as in Study 2 > Results.",
+        `Pass one of them as it is written here, such as "${candidates[0]}".`,
     );
   }
   const titles = sections.map((entry) => entry.title);
