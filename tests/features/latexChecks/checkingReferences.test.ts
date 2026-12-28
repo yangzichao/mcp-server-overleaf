@@ -67,6 +67,15 @@ describeFeature(feature, ({ Background, Scenario, AfterEachScenario, defineSteps
       });
     });
 
+    Step("I leave out a comma in the first bibliography entry", async () => {
+      await project.client.call("edit_file", {
+        action: "replace_text",
+        path: "refs.bib",
+        findText: "@article{smith2020,\n",
+        replaceWith: "@article{smith2020,\n  title = {Deep Learning}\n  year = 2020\n",
+      });
+    });
+
     Step("I take the start of the document environment out of main.tex", async () => {
       await project.client.call("edit_file", {
         action: "replace_text",
@@ -126,6 +135,10 @@ describeFeature(feature, ({ Background, Scenario, AfterEachScenario, defineSteps
   Scenario("Each problem is reported with the file and line to fix", () => {});
   Scenario("What is worth a look but not wrong is noted separately", () => {});
   Scenario("The check reads local edits, so a fix shows up before it is pushed", () => {});
+  Scenario(
+    "A missing comma in the bibliography is reported, since it leaves every citation undefined",
+    () => {},
+  );
   Scenario("A main document that does not exist is refused, naming the ones that do", () => {});
   Scenario("A guessed main document without a document environment is checked with a warning", () => {});
 });

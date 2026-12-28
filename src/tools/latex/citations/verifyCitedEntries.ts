@@ -25,13 +25,9 @@ function selectRecords(
   keys: readonly string[] | undefined,
 ): { selected: BibliographyRecord[]; unknownKeys: string[] } {
   if (!keys) return { selected: bibliography.records, unknownKeys: [] };
-  const byKey = new Map(bibliography.allRecords.map((record) => [record.key, record]));
   return {
-    selected: keys.flatMap((key) => {
-      const record = byKey.get(key);
-      return record ? [record] : [];
-    }),
-    unknownKeys: keys.filter((key) => !byKey.has(key)),
+    selected: [...new Set(keys.flatMap(bibliography.recordsNamed))],
+    unknownKeys: keys.filter((key) => bibliography.recordsNamed(key).length === 0),
   };
 }
 

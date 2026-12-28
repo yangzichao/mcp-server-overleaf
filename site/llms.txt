@@ -30,7 +30,7 @@ Credentials decide which of the 15 tools appear: an Overleaf Git token gives 11 
 - `read_file` (read): text, line ranges, one section by title, an earlier revision, included files inlined, or a figure
 - `search_project` (read): plain-text or regular-expression search across the project
 - `read_history` (read): commits, a diff between revisions, blame
-- `check_references` (read): undefined, duplicate and unused labels and citations, missing included files, without compiling
+- `check_references` (read): undefined, duplicate and unused labels and citations, .bib syntax errors, missing included files, without compiling
 - `look_up_citations` (read): verify bibliography entries at doi.org, Crossref and arXiv; find BibTeX for a DOI, arXiv id or title
 - `compile_project` (read): compile locally with latexmk or on Overleaf, with every error and warning, BibTeX and biber included
 - `read_review` (read): tracked changes on a document, or review comments

@@ -1,3 +1,4 @@
+import type { SourceLocation } from "../source/scannedSource.js";
 import type { KeyOccurrence } from "./keyOccurrence.js";
 import type { DuplicateKey, UndefinedKey } from "./referenceCheckReport.js";
 
@@ -6,38 +7,41 @@ import type { DuplicateKey, UndefinedKey } from "./referenceCheckReport.js";
  * twice, and definitions never used.
  */
 
-function groupByKey(occurrences: readonly KeyOccurrence[], normalize: (key: string) => string) {
-  const groups = new Map<string, KeyOccurrence[]>();
-  for (const occurrence of occurrences) {
-    const normalizedKey = normalize(occurrence.key);
-    const group = groups.get(normalizedKey);
-    if (group) group.push(occurrence);
-    else groups.set(normalizedKey, [occurrence]);
-  }
-  return groups;
+interface KeyDefinition {
+  readonly key: string;
+  readonly location: SourceLocation;
+  /** Definitions whose comparable keys are equal define the same thing; the key itself by default. */
+  readonly comparableKey?: string;
 }
 
-export function findDuplicateDefinitions(
-  definitions: readonly KeyOccurrence[],
-  normalize: (key: string) => string = (key) => key,
-): DuplicateKey[] {
-  return [...groupByKey(definitions, normalize).values()]
+function groupBy<Item>(items: readonly Item[], groupName: (item: Item) => string): Item[][] {
+  const groups = new Map<string, Item[]>();
+  for (const item of items) {
+    const name = groupName(item);
+    const group = groups.get(name);
+    if (group) group.push(item);
+    else groups.set(name, [item]);
+  }
+  return [...groups.values()];
+}
+
+export function findDuplicateDefinitions(definitions: readonly KeyDefinition[]): DuplicateKey[] {
+  return groupBy(definitions, ({ key, comparableKey }) => comparableKey ?? key)
     .filter((group) => group.length > 1)
     .map((group) => ({
       key: group[0]?.key ?? "",
-      locations: group.map((occurrence) => occurrence.location),
+      locations: group.map((definition) => definition.location),
     }));
 }
 
 export function findUndefinedUses(
   uses: readonly KeyOccurrence[],
-  definedKeys: ReadonlySet<string>,
-  normalize: (key: string) => string = (key) => key,
+  definedKeys: Iterable<string>,
+  isDefined: (key: string) => boolean,
 ): UndefinedKey[] {
   const definedByLowerCase = new Map([...definedKeys].map((key) => [key.toLowerCase(), key]));
-  const defined = new Set([...definedKeys].map(normalize));
-  return [...groupByKey(uses, (key) => key).values()]
-    .filter((group) => !defined.has(normalize(group[0]?.key ?? "")))
+  return groupBy(uses, (use) => use.key)
+    .filter((group) => !isDefined(group[0]?.key ?? ""))
     .map((group) => {
       const key = group[0]?.key ?? "";
       return {
@@ -52,10 +56,6 @@ export function findUndefinedUses(
 export function findUnusedDefinitions(
   definitions: readonly KeyOccurrence[],
   usedKeys: ReadonlySet<string>,
-  normalize: (key: string) => string = (key) => key,
 ): string[] {
-  const used = new Set([...usedKeys].map(normalize));
-  return [...new Set(definitions.map((definition) => definition.key))].filter(
-    (key) => !used.has(normalize(key)),
-  );
+  return [...new Set(definitions.map((definition) => definition.key))].filter((key) => !usedKeys.has(key));
 }

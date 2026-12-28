@@ -1,5 +1,5 @@
-import { BIBTEX_READING_RULES } from "../latex/bibliography/bibliographyReadingRules.js";
 import { chooseBibliographyReadingRules } from "../latex/bibliography/chooseBibliographyReadingRules.js";
+import { CitationKeyIndex, readKeyList } from "../latex/bibliography/citationKeyIndex.js";
 import { readBibliographyFiles } from "../latex/bibliography/readBibliographyFiles.js";
 import { withFilesWrittenByDocument } from "../latex/includes/filesWrittenByDocument.js";
 import { type ProjectSourceReader, walkIncludedFiles } from "../latex/includes/walkIncludedFiles.js";
@@ -16,8 +16,8 @@ export interface CitedBibliography {
   readonly bibliographyFiles: string[];
   /** Cited entries in first-citation order, or every entry when the document has \nocite{*}. */
   readonly records: BibliographyRecord[];
-  /** Every entry in the bibliography files, cited or not, for a lookup by key. */
-  readonly allRecords: BibliographyRecord[];
+  /** The entries a key stands for, cited or not: none, one, or the members of a biblatex @set. */
+  readonly recordsNamed: (key: string) => BibliographyRecord[];
   /** Cited keys with no entry in any bibliography file; check_references reports these. */
   readonly keysWithoutEntries: string[];
   readonly citesEveryEntry: boolean;
@@ -35,30 +35,34 @@ export async function collectCitedRecords(
 
   const { files } = locateBibliographyFiles(visited, reader.projectFiles);
   const rules = chooseBibliographyReadingRules(visited);
-  const records = parseBibliographyRecords(await readBibliographyFiles(reader, files), rules);
-  // BibTeX finds smith2020 for \cite{Smith2020}, and biber does not.
-  const asMatched = (key: string) => (rules === BIBTEX_READING_RULES ? key.toLowerCase() : key);
-  const recordsByKey = new Map<string, BibliographyRecord>();
-  for (const record of records) {
-    if (!recordsByKey.has(asMatched(record.key))) recordsByKey.set(asMatched(record.key), record);
-  }
-
-  const citedRecords = [
-    ...new Set(
-      citedKeys.flatMap((key) => {
-        const record = recordsByKey.get(asMatched(key));
-        return record ? [record] : [];
-      }),
-    ),
-  ];
+  const index = new CitationKeyIndex(
+    parseBibliographyRecords(await readBibliographyFiles(reader, files), rules),
+    rules,
+  );
+  const recordsNamed = (key: string) => recordsOf(index.find(key), index);
   const uncitedRecords = citesEveryEntry
-    ? [...recordsByKey.values()].filter((record) => !citedRecords.includes(record))
+    ? index.distinctEntries.filter((record) => record.entryType !== "xdata")
     : [];
   return {
     bibliographyFiles: files,
-    records: [...citedRecords, ...uncitedRecords],
-    allRecords: [...recordsByKey.values()],
-    keysWithoutEntries: citedKeys.filter((key) => !recordsByKey.has(asMatched(key))),
+    records: [
+      ...new Set([
+        ...citedKeys.flatMap(recordsNamed),
+        ...uncitedRecords.flatMap((record) => recordsOf(record, index)),
+      ]),
+    ],
+    recordsNamed,
+    keysWithoutEntries: citedKeys.filter((key) => !index.find(key)),
     citesEveryEntry,
   };
+}
+
+/** A biblatex @set prints its members together and has no title of its own to look up. */
+function recordsOf(
+  record: BibliographyRecord | undefined,
+  index: CitationKeyIndex<BibliographyRecord>,
+): BibliographyRecord[] {
+  if (!record) return [];
+  if (record.entryType !== "set") return [record];
+  return readKeyList(record, "entryset").flatMap((key) => index.find(key) ?? []);
 }

@@ -20,10 +20,12 @@ export function parseBibliographyRecords(
   files: readonly BibliographyFile[],
   rules: BibliographyReadingRules,
 ): BibliographyRecord[] {
-  return scanBibliographyFiles(files, rules).map(({ entryTypeInLowerCase, key, location, fields }) => ({
-    key,
-    entryType: entryTypeInLowerCase,
-    location,
-    fields,
-  }));
+  return scanBibliographyFiles(files, rules).entries.map(
+    ({ entryTypeInLowerCase, key, location, fields }) => ({
+      key,
+      entryType: entryTypeInLowerCase,
+      location,
+      fields,
+    }),
+  );
 }

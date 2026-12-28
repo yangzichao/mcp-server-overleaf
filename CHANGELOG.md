@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- `check_references` reports syntax errors in `.bib` files, such as a missing comma, with the line
+  BibTeX or biber stops at. It used to find no problem in a file that made biber drop every citation.
+- `check_references` and `look_up_citations` read the `.bib` files of a biblatex paper as biber does.
+  A key in an entry's `ids` field counts as defined. An entry inside `@comment{...}` does not, and
+  neither does one after a `%`. Two keys that differ only in letter case are two entries, and the
+  last of a repeated field counts, where BibTeX takes the first.
+- `check_references` no longer lists an entry as never cited when a cited one needs it through
+  `crossref`, `xref`, `xdata`, `entryset` or `related`.
+- `check_references` compares `\cite` with `\bibitem` keys in their exact letter case, as LaTeX does.
+- `look_up_citations` checks the members of a cited biblatex `@set`, which has no title itself.
+
 ## 0.7.0
 
 This release fixes edits that were lost, sent to the wrong project or reported wrongly, and papers

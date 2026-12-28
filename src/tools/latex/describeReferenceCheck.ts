@@ -1,3 +1,4 @@
+import type { BibliographySyntaxError } from "../../latex/bibliography/bibliographySyntaxError.js";
 import type { MissingProjectFile } from "../../latex/includes/walkIncludedFiles.js";
 import {
   countReferenceProblems,
@@ -60,6 +61,18 @@ function describeMissing(missing: MissingProjectFile): string {
   return `${missing.written}  at ${describeLocation(missing.location)}; looked for ${tried}${more}`;
 }
 
+const CONSEQUENCE_OF_A_BIBLIOGRAPHY_ERROR: Record<ReferenceCheckReport["bibliographyProgram"], string> = {
+  BibTeX: "Bibliography errors, each of which makes BibTeX skip what is left of the entry",
+  biber: "Bibliography errors, the first of which stops biber and leaves every citation undefined",
+};
+
+function describeSyntaxError(error: BibliographySyntaxError): string {
+  const { command, commandLocation, expected, found, location } = error;
+  const place = `in ${command} from line ${commandLocation.line}`;
+  if (found === undefined) return `${location.path} ends where ${expected} was expected, ${place}`;
+  return `${describeLocation(location)}  found ${found} where ${expected} was expected, ${place}`;
+}
+
 function describeScope(report: ReferenceCheckReport): string {
   const included = report.checkedFiles.length - 1;
   const files = included > 0 ? ` and ${plural(included, "file")} it includes` : "";
@@ -119,6 +132,10 @@ export function describeReferenceCheck(report: ReferenceCheckReport): string {
     ...section(
       "Bibliography keys defined more than once",
       report.duplicateBibliographyKeys.map(describeDuplicate),
+    ),
+    ...section(
+      CONSEQUENCE_OF_A_BIBLIOGRAPHY_ERROR[report.bibliographyProgram],
+      report.bibliographySyntaxErrors.map(describeSyntaxError),
     ),
     ...section("Missing files", report.missingFiles.map(describeMissing)),
     ...describeNotes(report),

@@ -50,7 +50,7 @@ describe("the last line of a .bib file", () => {
       { path: "one.bib", text: "@misc{first}\n@misc{lastofone} @misc{droppedfromone}\n" },
       { path: "two.bib", text: "@misc{second}\n" },
     ];
-    expect(scanBibliographyFiles(files, BIBTEX_READING_RULES).map((entry) => entry.key)).toEqual([
+    expect(scanBibliographyFiles(files, BIBTEX_READING_RULES).entries.map((entry) => entry.key)).toEqual([
       "first",
       "lastofone",
       "second",

@@ -104,7 +104,7 @@ describe("scanBibliographyFiles", () => {
   });
 
   it("reads any entry type BibTeX takes for a name, and skips an @ that starts nothing", () => {
-    const entries = scanBibliographyFiles(
+    const { entries } = scanBibliographyFiles(
       [
         {
           path: "refs.bib",

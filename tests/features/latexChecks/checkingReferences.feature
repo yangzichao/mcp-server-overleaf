@@ -28,6 +28,14 @@ Feature: Broken references are found without compiling
     Then the check says "Checked main.tex and 1 file it includes with refs.bib: 2 problems:"
     And the check does not report "fig:missing"
 
+  Scenario: A missing comma in the bibliography is reported, since it leaves every citation undefined
+    When I leave out a comma in the first bibliography entry
+    And I check the references
+    Then the check says "Bibliography errors, the first of which stops biber and leaves every citation undefined (1):"
+    And the check lists these problems:
+      | problem                                                                                  |
+      | refs.bib:3  found year where "," or "}" was expected, in @article{smith2020 from line 1 |
+
   Scenario: A main document that does not exist is refused, naming the ones that do
     When I check the references starting from "paper.tex"
     Then the check says there is no file at "paper.tex"

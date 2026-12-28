@@ -32,7 +32,7 @@ export function normalizeDoiBibtex(doiBibtex: string): BibtexEntryDraft | undefi
   const entry = scanBibliographyFiles(
     [{ path: "doi.org", text: doiBibtex.replace(ENTRY_WITHOUT_KEY, "$1doi,") }],
     UNKNOWN_PROGRAM_READING_RULES,
-  ).find((scanned) => !scanned.cutShortByAnError);
+  ).entries.find((scanned) => !scanned.cutShortByAnError);
   if (!entry) return undefined;
   const fields: Partial<Record<BibtexFieldName, string>> = {};
   for (const [name, value] of entry.fields) {
