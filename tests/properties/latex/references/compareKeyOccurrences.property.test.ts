@@ -28,7 +28,7 @@ describe("findUndefinedUses properties", () => {
     fc.assert(
       fc.property(occurrences, fc.uniqueArray(key), (uses, defined) => {
         const definedKeys = new Set<string>(defined);
-        const undefinedUses = findUndefinedUses(uses, definedKeys);
+        const undefinedUses = findUndefinedUses(uses, definedKeys, (used) => definedKeys.has(used));
         const expectedKeys = distinctInOrder(uses.map((use) => use.key)).filter(
           (used) => !definedKeys.has(used),
         );
@@ -45,7 +45,8 @@ describe("findUndefinedUses properties", () => {
   it("names a defined key that differs only in case, and never one that matches exactly", () => {
     fc.assert(
       fc.property(occurrences, fc.uniqueArray(key), (uses, defined) => {
-        for (const undefinedUse of findUndefinedUses(uses, new Set<string>(defined))) {
+        const isDefined = (used: string) => defined.some((candidate) => candidate === used);
+        for (const undefinedUse of findUndefinedUses(uses, defined, isDefined)) {
           const caseVariant = undefinedUse.differsOnlyInCaseFrom;
           const anyVariantDefined = defined.some(
             (candidate) => candidate.toLowerCase() === undefinedUse.key.toLowerCase(),
@@ -100,7 +101,9 @@ describe("findDuplicateDefinitions properties", () => {
     fc.assert(
       fc.property(occurrences, (definitions) => {
         const caseSensitive = findDuplicateDefinitions(definitions);
-        const caseInsensitive = findDuplicateDefinitions(definitions, (defined) => defined.toLowerCase());
+        const caseInsensitive = findDuplicateDefinitions(
+          definitions.map((definition) => ({ ...definition, comparableKey: definition.key.toLowerCase() })),
+        );
         const reportedOccurrences = (duplicates: typeof caseSensitive) =>
           duplicates.reduce((total, duplicate) => total + duplicate.locations.length, 0);
         expect(reportedOccurrences(caseInsensitive)).toBeGreaterThanOrEqual(

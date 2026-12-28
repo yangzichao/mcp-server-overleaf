@@ -118,10 +118,11 @@ describe("checkProjectReferences properties", () => {
           expect(report.unusedLabels).toEqual(unique(labels).filter((label) => !references.includes(label)));
           expect(report.duplicateLabels.map((duplicate) => duplicate.key)).toEqual(repeated(labels));
           expect(report.duplicateBibliographyKeys.map((duplicate) => duplicate.key)).toEqual(
-            repeated(entries, (entryKey) => entryKey.toLowerCase()),
+            repeated(entries, asMatched),
           );
+          const firstEntries = entries.filter((entry, index) => !isIn(entry, entries.slice(0, index)));
           expect(report.unusedBibliographyEntries).toEqual(
-            unique(entries).filter((entry) => !isIn(entry, citations)),
+            firstEntries.filter((entry) => !isIn(entry, citations)),
           );
           expect(report.undefinedCitations.map((undefinedKey) => undefinedKey.key)).toEqual(
             bib === "named but missing"

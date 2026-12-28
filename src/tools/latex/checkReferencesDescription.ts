@@ -3,7 +3,7 @@
 export const CHECK_REFERENCES_TITLE = "Check references, citations and included files";
 
 export const CHECK_REFERENCES_FINDS =
-  "Check a LaTeX document's cross-references and citations from its source, without compiling: \\ref, \\eqref, \\cref and similar with no matching \\label; \\cite keys found in no .bib file or \\bibitem; labels and bibliography keys defined twice; and \\input, \\include, \\includegraphics and bibliography files that do not exist. ";
+  "Check a LaTeX document's cross-references and citations from its source, without compiling: \\ref, \\eqref, \\cref and similar with no matching \\label; \\cite keys found in no .bib file or \\bibitem; labels and bibliography keys defined twice; .bib syntax errors such as a missing comma; and \\input, \\include, \\includegraphics and bibliography files that do not exist. ";
 
 export const CHECK_REFERENCES_GUESSED_ROOT =
   "main.tex, paper.tex or another conventional name at the project root, else the shallowest .tex file";

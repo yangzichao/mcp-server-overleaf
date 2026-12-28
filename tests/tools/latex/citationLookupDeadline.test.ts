@@ -89,7 +89,7 @@ describe("verifyCitedEntries at the deadline", () => {
   const bibliography: CitedBibliography = {
     bibliographyFiles: ["refs.bib"],
     records,
-    allRecords: records,
+    recordsNamed: (key) => records.filter((record) => record.key === key),
     keysWithoutEntries: [],
     citesEveryEntry: false,
   };

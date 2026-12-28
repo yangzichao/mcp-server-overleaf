@@ -8,10 +8,11 @@ import {
 } from "../../../../../src/citations/find/bibtex/bibtexEntry.js";
 import { parseBibliographyRecords } from "../../../../../src/citations/parseBibliographyRecords.js";
 import {
+  BIBER_READING_RULES,
   BIBTEX_READING_RULES,
   UNKNOWN_PROGRAM_READING_RULES,
 } from "../../../../../src/latex/bibliography/bibliographyReadingRules.js";
-import { parseBibliographyEntries } from "../../../../../src/latex/references/parseBibliographyEntries.js";
+import { scanBibliographyFiles } from "../../../../../src/latex/bibliography/scanBibliographyFiles.js";
 import { entryType, rawCitationFields } from "./rawCitationMetadata.js";
 
 /**
@@ -55,9 +56,11 @@ describe("BibTeX entry properties", () => {
         ]);
         const fieldsMade = new Map([...draft.fields].map(([name, value]) => [name.toLowerCase(), value]));
         expect(records[0]?.fields).toEqual(fieldsMade);
-        expect(parseBibliographyEntries(files, BIBTEX_READING_RULES).map((entry) => entry.key)).toEqual([
-          chosenKey,
-        ]);
+        for (const rules of [BIBTEX_READING_RULES, BIBER_READING_RULES]) {
+          const { entries, syntaxErrors } = scanBibliographyFiles(files, rules);
+          expect(entries.map((entry) => entry.key)).toEqual([chosenKey]);
+          expect(syntaxErrors).toEqual([]);
+        }
       }),
     );
   });

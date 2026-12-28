@@ -35,7 +35,7 @@ Independent community project; not affiliated with or endorsed by Overleaf.
   push. Every read and every push first checks Overleaf, and when a co-author changed the
   same lines, the push stops and shows both versions.
 - **Checks the bibliography.** `check_references` finds undefined and unused labels and
-  citations without compiling. `look_up_citations` checks entries against doi.org, Crossref
+  citations, and syntax errors in `.bib` files, without compiling. `look_up_citations` checks entries against doi.org, Crossref
   and arXiv, flags a DOI that belongs to a different paper, and finds BibTeX for a DOI, an
   arXiv id or a title.
 - **Compiles.** Locally with latexmk, or on Overleaf's servers with no TeX installed, and
@@ -467,7 +467,7 @@ and still confirm each write. A tool with several jobs takes a `view` (reads) or
 | `read_file` | read | Text or line ranges, one section by title, a file at an earlier revision, a document with its included files inlined, or a figure the model can see |
 | `search_project` | read | Plain-text or regular-expression search across the project's text files |
 | `read_history` | read | `commits` for the project or one file, `diff` between two revisions, `blame` for who last changed each line |
-| `check_references` | read | Undefined, duplicate and unused labels and citations, and missing included files, from the source |
+| `check_references` | read | Undefined, duplicate and unused labels and citations, `.bib` syntax errors, and missing included files, from the source |
 | `look_up_citations` | read | `verify` bibliography entries at doi.org, Crossref and arXiv; `find` BibTeX for a DOI, an arXiv id or a title |
 | `compile_project` | read | Compile locally with latexmk or on Overleaf, and report errors and warnings, BibTeX and biber ones included, with the paths of the PDF and SyncTeX map, and from Overleaf the log, `.bbl` and `.blg` |
 | `read_review` | read | `tracked_changes` on a document, or `comments` with every message |

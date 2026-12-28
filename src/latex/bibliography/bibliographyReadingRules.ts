@@ -1,7 +1,13 @@
+/**
+ * Whose syntax the text is read by. biber takes `%` for a comment outside a value, skips what the
+ * braces of a @comment hold, and wants a comma after every key; to BibTeX `%` is text like any
+ * other and @comment hides only its own name.
+ */
+export type BibliographyGrammar = "BibTeX" | "biber";
+
 /** Where BibTeX 0.99d and biber read the same .bib text differently. */
 export interface BibliographyReadingRules {
-  /** biber skips a line that starts with `%`; to BibTeX it is text like any other. */
-  readonly skipsLinesStartingWithPercent: boolean;
+  readonly grammar: BibliographyGrammar;
   /** BibTeX stops reading a file once a command or entry ends on its last line. */
   readonly stopsAtTheLastLine: boolean;
   /** Macros defined before a .bib file is read, by lower-cased name. */
@@ -30,7 +36,7 @@ const MONTHS = [
  * apalike.bst spell the months out; abbrv.bst, IEEEtran.bst and others write "Jan." and so on.
  */
 export const BIBTEX_READING_RULES: BibliographyReadingRules = {
-  skipsLinesStartingWithPercent: false,
+  grammar: "BibTeX",
   stopsAtTheLastLine: true,
   predefinedMacros: new Map(MONTHS),
   undefinedMacro: "expands to nothing",
@@ -38,7 +44,7 @@ export const BIBTEX_READING_RULES: BibliographyReadingRules = {
 
 /** biber defines jan to dec as 1 to 12, the month numbers biblatex wants. */
 export const BIBER_READING_RULES: BibliographyReadingRules = {
-  skipsLinesStartingWithPercent: true,
+  grammar: "biber",
   stopsAtTheLastLine: false,
   predefinedMacros: new Map(MONTHS.map(([name], index) => [name, String(index + 1)])),
   undefinedMacro: "expands to nothing",
@@ -50,7 +56,7 @@ export const BIBER_READING_RULES: BibliographyReadingRules = {
  * so a name such as Crossref's `month = June` keeps what it was written as.
  */
 export const UNKNOWN_PROGRAM_READING_RULES: BibliographyReadingRules = {
-  skipsLinesStartingWithPercent: false,
+  grammar: "BibTeX",
   stopsAtTheLastLine: false,
   predefinedMacros: new Map(),
   undefinedMacro: "stays as written",

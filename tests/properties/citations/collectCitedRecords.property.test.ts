@@ -69,9 +69,11 @@ describe("collectCitedRecords properties", () => {
           expect(cited.records.map((record) => [record.key, record.fields.get("title")])).toEqual(
             expectedIndexes.map((index) => [entryKeys[index], String(index)]),
           );
-          expect(cited.allRecords.map((record) => record.key)).toEqual(
-            [...firstEntryIndexByKey.values()].map((index) => entryKeys[index]),
-          );
+          for (const [key, index] of firstEntryIndexByKey) {
+            expect(cited.recordsNamed(key).map((record) => record.fields.get("title"))).toEqual([
+              String(index),
+            ]);
+          }
           expect(cited.keysWithoutEntries).toEqual(
             citedKeys.filter((key) => !firstEntryIndexByKey.has(asMatched(key))),
           );
