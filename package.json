@@ -95,7 +95,7 @@
     "@types/node": "^26.6.4",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^5.0.3",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.1",
     "knip": "^6.44.2",
     "recheck": "^4.6.2",
     "typescript": "^7.0.2",
